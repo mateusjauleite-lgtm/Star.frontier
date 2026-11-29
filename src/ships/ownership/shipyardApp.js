@@ -146,7 +146,7 @@ export function createShipyardApp({ container, state, persist = () => {} } = {})
     container.innerHTML = `
       <header class="aurora-page-heading shipyard-heading">
         <div><span class="aurora-eyebrow">STAR FRONTIER // FROTA PESSOAL</span><h1>Hangar de Naves</h1><p>As naves pertencem ao personagem. O proprietário é o capitão.</p></div>
-        <button class="aurora-back-button" type="button" data-shipyard-home>← INÍCIO</button>
+        <button class="aurora-back-button" type="button" data-aurora-view="home">← INÍCIO</button>
       </header>
       <section class="shipyard-layout">
         <aside class="shipyard-fleet">
