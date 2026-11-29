@@ -16,12 +16,13 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
  */
 export function createAlexiaCrewRuntimeSystem({
   getActor,
+  isPlayerControlled = () => false,
   floorY = 8.91,
   moveSpeed = 2.2,
   defaultMoveDuration = 2,
   onControllerReady = () => {}
 } = {}) {
-  if (typeof getActor !== 'function') {
+  if (typeof getActor !== 'function' || typeof isPlayerControlled !== 'function') {
     throw new TypeError('A fábrica do corpo físico da Alexia não foi fornecida.');
   }
 
@@ -33,6 +34,7 @@ export function createAlexiaCrewRuntimeSystem({
   function stop() {
     if (!actor) return { accepted: false, reason: 'actor-unavailable', moving: false };
     moveTimeRemaining = 0;
+    if (isPlayerControlled()) return { accepted: false, reason: 'player-control-active', moving: false };
     actor.core?.setMovement?.(0, 0);
     return { accepted: true, moving: false };
   }
@@ -41,6 +43,7 @@ export function createAlexiaCrewRuntimeSystem({
     if (!activation?.isOnline()) return { accepted: false, reason: 'alexia-offline' };
     const vector = MOVEMENT[direction];
     if (!actor || !vector) return { accepted: false, reason: 'invalid-actor-or-direction' };
+    if (isPlayerControlled()) return { accepted: false, reason: 'player-control-active' };
     const duration = Number(durationSeconds);
     if (!Number.isFinite(duration) || duration <= 0) {
       return { accepted: false, reason: 'invalid-duration' };
@@ -65,6 +68,7 @@ export function createAlexiaCrewRuntimeSystem({
       id: 'character:alexia',
       status: activation?.isOnline() ? 'online' : activationState.state,
       moving: activation?.isOnline() === true && moveTimeRemaining > 0,
+      playerControlled: Boolean(isPlayerControlled()),
       activation: activationState,
       position: {
         x: actor.group.position.x,
@@ -151,7 +155,7 @@ export function createAlexiaCrewRuntimeSystem({
           },
           shutdown: () => {
             moveTimeRemaining = 0;
-            actor?.core?.setMovement?.(0, 0);
+            if (!isPlayerControlled()) actor?.core?.setMovement?.(0, 0);
           }
         },
         communication: {
@@ -186,6 +190,10 @@ export function createAlexiaCrewRuntimeSystem({
     },
     update(deltaSeconds) {
       if (!actor || !activation?.isOnline()) return;
+      if (isPlayerControlled()) {
+        moveTimeRemaining = 0;
+        return;
+      }
       const dt = Math.max(0, Number(deltaSeconds) || 0);
       if (moveTimeRemaining > 0) {
         const state = actor.core.snapshot();

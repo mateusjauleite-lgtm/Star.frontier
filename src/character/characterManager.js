@@ -38,11 +38,13 @@ export function createCharacterManager({
   activeCharacterId = null,
   persist = () => {},
   onActiveCharacterChange = () => {},
+  onRosterChange = () => {},
   now = () => new Date().toISOString(),
   createId = () => `character-${Date.now().toString(36)}`
 } = {}) {
-  if (typeof persist !== 'function' || typeof onActiveCharacterChange !== 'function') {
-    throw new TypeError('Callbacks de persistência e ativação precisam ser funções.');
+  if (typeof persist !== 'function' || typeof onActiveCharacterChange !== 'function' ||
+      typeof onRosterChange !== 'function') {
+    throw new TypeError('Callbacks de persistência, ativação e roster precisam ser funções.');
   }
 
   const registry = new Map();
@@ -73,6 +75,7 @@ export function createCharacterManager({
   function commit() {
     const value = snapshot();
     persist(value);
+    onRosterChange(clone(value));
     return value;
   }
 
@@ -156,6 +159,10 @@ export function createCharacterManager({
     activeId = registry.has(snapshot.activeCharacterId)
       ? snapshot.activeCharacterId
       : registry.keys().next().value;
+    onRosterChange({
+      activeCharacterId: activeId,
+      profiles: [...registry.values()].map(profile => clone(profile))
+    });
     return true;
   }
 

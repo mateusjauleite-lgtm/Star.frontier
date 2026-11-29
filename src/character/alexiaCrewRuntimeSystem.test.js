@@ -133,3 +133,61 @@ test('Runtime acessa o kernel positrônico pelo userData do grupo sem alterar o 
   assert.equal(actor.group.position.z, -1);
   runtime.shutdown(context);
 });
+
+test('a tripulante deixa de executar autonomia enquanto está sob controle do jogador', () => {
+  const actor = makeActor();
+  let playerControlled = true;
+  let updates = 0;
+  actor.update = () => { updates += 1; };
+  const runtime = createAlexiaCrewRuntimeSystem({
+    getActor: () => actor,
+    isPlayerControlled: () => playerControlled
+  });
+  const context = { shipComputerAI: makeAI() };
+  runtime.initialize(context);
+  assert.equal(context.alexiaCrew.powerOn().ok, true);
+
+  assert.equal(context.alexiaCrew.move({ direction: 'forward' }).accepted, false);
+  runtime.update(1);
+  assert.equal(actor.group.position.z, 0);
+  assert.equal(updates, 0);
+
+  playerControlled = false;
+  assert.equal(context.alexiaCrew.move({ direction: 'forward', durationSeconds: 0.5 }).accepted, true);
+  runtime.update(0.5);
+  assert.equal(actor.group.position.z, -1.1);
+  assert.equal(updates, 1);
+});
+
+test('assumir controle manual cancela movimento autônomo sem sobrescrever o input do jogador', () => {
+  const actor = makeActor();
+  let playerControlled = false;
+  const runtime = createAlexiaCrewRuntimeSystem({
+    getActor: () => actor,
+    isPlayerControlled: () => playerControlled,
+    moveSpeed: 2
+  });
+  const context = { shipComputerAI: makeAI() };
+  runtime.initialize(context);
+  assert.equal(context.alexiaCrew.powerOn().ok, true);
+
+  assert.equal(context.alexiaCrew.move({ direction: 'forward', durationSeconds: 1 }).accepted, true);
+  runtime.update(0.25);
+  assert.equal(actor.group.position.z, -0.5);
+
+  playerControlled = true;
+  actor.core.setMovement(1, 0);
+  runtime.update(0.5);
+  assert.deepEqual(actor.core.snapshot().movement, { x: 1, y: 0 });
+  assert.deepEqual(context.alexiaCrew.stop(), {
+    accepted: false,
+    reason: 'player-control-active',
+    moving: false
+  });
+  assert.deepEqual(actor.core.snapshot().movement, { x: 1, y: 0 });
+
+  playerControlled = false;
+  runtime.update(0.5);
+  assert.equal(actor.group.position.z, -0.5);
+  assert.deepEqual(actor.core.snapshot().movement, { x: 1, y: 0 });
+});

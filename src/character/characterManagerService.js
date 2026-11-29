@@ -12,6 +12,14 @@ function dispatchCharacterSelection(profile, previous) {
   }));
 }
 
+function dispatchRosterChange(snapshot) {
+  const documentRef = globalThis.document;
+  if (!documentRef || typeof globalThis.CustomEvent !== 'function') return;
+  documentRef.dispatchEvent(new globalThis.CustomEvent('starfrontier:character-roster-updated', {
+    detail: { snapshot }
+  }));
+}
+
 /**
  * Lazily constructed so the legacy save is loaded before the roster is hydrated.
  * Both the menu and gameplay receive this same manager instance.
@@ -50,7 +58,8 @@ export function getCharacterManager() {
       state.character = snapshot.profiles.find(profile => profile.id === snapshot.activeCharacterId)?.name || 'Explorador';
       saveState();
     },
-    onActiveCharacterChange: dispatchCharacterSelection
+    onActiveCharacterChange: dispatchCharacterSelection,
+    onRosterChange: dispatchRosterChange
   });
 
   const initialSnapshot = sharedManager.snapshot();
