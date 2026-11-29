@@ -38,7 +38,8 @@ export function createAlexiaCrewRuntimeSystem({
 
   function move({ direction, durationSeconds = defaultMoveDuration } = {}) {
     const vector = MOVEMENT[direction];
-    if (!actor || isPlayerControlled() || !vector) return { accepted: false, reason: 'invalid-actor-or-direction' };
+    if (!actor || !vector) return { accepted: false, reason: 'invalid-actor-or-direction' };
+    if (isPlayerControlled()) return { accepted: false, reason: 'player-control-active' };
     const duration = Number(durationSeconds);
     if (!Number.isFinite(duration) || duration <= 0) {
       return { accepted: false, reason: 'invalid-duration' };
@@ -58,6 +59,7 @@ export function createAlexiaCrewRuntimeSystem({
       id: 'character:alexia',
       status: 'online',
       moving: moveTimeRemaining > 0,
+      playerControlled: Boolean(isPlayerControlled()),
       position: {
         x: actor.group.position.x,
         y: actor.group.position.y,
