@@ -64,7 +64,7 @@ export function createShipyardEditor({ ownership, onReturn = () => {}, onShipCha
   }
 
   function rebuildModel() {
-    if (closed || !currentShip || !currentShip.editable) return;
+    if (closed || !currentShip || !currentShip.editable || !renderer || !scene || !camera) return;
     const canvas = overlay.querySelector('#shipyard-editor-canvas');
     if (!canvas) return;
     if (model) {
