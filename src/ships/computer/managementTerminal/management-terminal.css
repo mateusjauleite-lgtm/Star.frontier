@@ -177,3 +177,11 @@
  .management-os-topbar{height:42px;flex-basis:42px}
  .management-taskbar{height:32px;flex-basis:32px}
 }
+
+.management-os-topbar{box-sizing:border-box;padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right));padding-top:env(safe-area-inset-top);height:calc(54px + env(safe-area-inset-top));flex-basis:calc(54px + env(safe-area-inset-top))}
+.management-sidebar{padding-left:max(11px,env(safe-area-inset-left))}
+.management-taskbar{box-sizing:border-box;padding-bottom:env(safe-area-inset-bottom);padding-right:max(13px,env(safe-area-inset-right))}
+.management-telemetry-grid.is-ai-chat{display:flex;flex-direction:column}
+.management-ai-panel{width:100%;flex:1 1 auto}
+@media(max-width:760px){.management-os-topbar{height:calc(47px + env(safe-area-inset-top));flex-basis:calc(47px + env(safe-area-inset-top));padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}.management-sidebar{padding-left:max(7px,env(safe-area-inset-left))}.management-taskbar{padding-right:max(8px,env(safe-area-inset-right))}}
+@media(max-width:420px){.management-os-topbar{height:calc(47px + env(safe-area-inset-top));flex-basis:calc(47px + env(safe-area-inset-top))}}
