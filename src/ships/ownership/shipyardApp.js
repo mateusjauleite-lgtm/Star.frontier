@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createExplorationShip } from '../exploration.js';
 import { createProceduralShip } from '../procedural/shipGenerator.js';
 import { createShipOwnershipManager } from './shipOwnershipManager.js';
+import { createShipyardEditor } from './shipyardEditor.js';
 
 const CLASS_LABELS = Object.freeze({
   scout: 'Batedora',
@@ -30,10 +31,11 @@ function disposeObject(root) {
  * Main-menu shipyard. It owns only the fleet UI and preview renderer;
  * flight systems remain under the game runtime and are not mutated here.
  */
-export function createShipyardApp({ container, state, persist = () => {} } = {}) {
+export function createShipyardApp({ container, state, persist = () => {}, onConfirm = () => {} } = {}) {
   if (!container || !state) throw new TypeError('Container e estado do personagem são obrigatórios.');
 
   const ownership = createShipOwnershipManager({ state, persist });
+  let pendingShipId = ownership.getSnapshot().selectedShipId;
   let visible = false;
   let renderer = null;
   let scene = null;
@@ -110,7 +112,8 @@ export function createShipyardApp({ container, state, persist = () => {} } = {})
           THREE,
           seed: ship.seed,
           classId: ship.classId,
-          name: ship.name
+          name: ship.name,
+          design: ship.design
         });
       }
       previewModel.rotation.y = -0.35;
@@ -149,84 +152,48 @@ export function createShipyardApp({ container, state, persist = () => {} } = {})
     animationFrame = requestAnimationFrame(tick);
   }
 
+  const editor = createShipyardEditor({
+    ownership,
+    onShipChanged: ship => { pendingShipId = ship.id; },
+    onReturn: shipId => { if (shipId) pendingShipId = shipId; if (visible) render(); }
+  });
+
   function render() {
     const snapshot = ownership.getSnapshot();
-    const selected = snapshot.selectedShip;
+    if (!snapshot.ships.some(ship => ship.id === pendingShipId)) pendingShipId = snapshot.selectedShipId;
+    const selected = snapshot.ships.find(ship => ship.id === pendingShipId) || snapshot.selectedShip;
     const shipCards = snapshot.ships.map(ship => {
-      const isSelected = ship.id === snapshot.selectedShipId;
+      const isSelected = ship.id === pendingShipId;
       const type = ship.kind === 'historical' ? 'NAVE HISTÓRICA' : 'PROJETO DO PERSONAGEM';
-      return `
-        <button class="shipyard-fleet-card ${isSelected ? 'is-selected' : ''}" type="button" data-ship-select="${escapeHtml(ship.id)}" aria-pressed="${isSelected}">
-          <span class="shipyard-fleet-type">${type}</span>
-          <b>${escapeHtml(ship.name)}</b>
-          <small>${escapeHtml(CLASS_LABELS[ship.classId] || 'Exploração')} · ${ship.status === 'operational' ? 'OPERACIONAL' : escapeHtml(ship.status.toUpperCase())}</small>
-          <span class="shipyard-fleet-owner">CAPITÃO: ${escapeHtml(ship.captainId)}</span>
-          <span class="shipyard-fleet-state">${isSelected ? 'NAVE SELECIONADA' : 'SELECIONAR ↗'}</span>
-        </button>`;
+      return '<button class="shipyard-fleet-card ' + (isSelected ? 'is-selected' : '') + '" type="button" data-ship-select="' + escapeHtml(ship.id) + '" aria-pressed="' + String(isSelected) + '">' +
+        '<span class="shipyard-fleet-type">' + type + '</span><b>' + escapeHtml(ship.name) + '</b>' +
+        '<small>' + escapeHtml(CLASS_LABELS[ship.classId] || 'Exploração') + ' · ' + (ship.status === 'operational' ? 'OPERACIONAL' : escapeHtml(ship.status.toUpperCase())) + '</small>' +
+        '<span class="shipyard-fleet-owner">CAPITÃO: ' + escapeHtml(ship.captainId) + '</span>' +
+        '<span class="shipyard-fleet-state">' + (isSelected ? 'ESCOLHIDA PARA CONFIRMAÇÃO' : 'VISUALIZAR ↗') + '</span></button>';
     }).join('');
 
-    container.innerHTML = `
-      <header class="aurora-page-heading shipyard-heading">
-        <div><span class="aurora-eyebrow">STAR FRONTIER // FROTA PESSOAL</span><h1>Hangar de Naves</h1><p>As naves pertencem ao personagem. O proprietário é o capitão.</p></div>
-        <button class="aurora-back-button" type="button" data-aurora-view="home">← INÍCIO</button>
-      </header>
-      <section class="shipyard-layout">
-        <aside class="shipyard-fleet">
-          <div class="shipyard-section-heading"><div><span class="aurora-eyebrow">REGISTRO DE PROPRIEDADE</span><h2>Minha frota</h2></div><span class="aurora-chip">${snapshot.ships.length} NAVES</span></div>
-          <div class="shipyard-fleet-list">${shipCards}</div>
-          <section class="shipyard-create-card">
-            <span class="aurora-eyebrow">ESTALEIRO</span>
-            <h3>Construir nave</h3>
-            <label for="shipyard-new-name">Nome da nave</label>
-            <input id="shipyard-new-name" maxlength="32" placeholder="Ex.: Aurora Explorer">
-            <label for="shipyard-new-class">Classe inicial</label>
-            <select id="shipyard-new-class">
-              <option value="scout">Batedora</option>
-              <option value="escort">Escolta</option>
-              <option value="frigate">Fragata</option>
-              <option value="explorer">Exploração</option>
-            </select>
-            <button class="aurora-action-button" type="button" data-shipyard-create>GERAR E ADICIONAR À FROTA</button>
-            <small>A nova nave será registrada no personagem atual, que será seu proprietário e capitão.</small>
-          </section>
-        </aside>
-        <section class="shipyard-detail">
-          <div class="shipyard-preview-wrap">
-            <div class="shipyard-preview-top"><span class="aurora-eyebrow">VISUALIZAÇÃO 3D</span><span class="aurora-chip">${selected.kind === 'historical' ? 'MODELO ORIGINAL' : 'GERAÇÃO PROCEDURAL'}</span></div>
-            <canvas id="shipyard-preview-canvas" aria-label="Visualização tridimensional da nave selecionada"></canvas>
-            <div class="shipyard-preview-caption"><b>${escapeHtml(selected.name)}</b><span>${escapeHtml(CLASS_LABELS[selected.classId] || 'Nave histórica')} · ${selected.editable ? 'EDIÇÃO DISPONÍVEL' : 'EDIÇÃO PROTEGIDA'}</span></div>
-          </div>
-          <div class="shipyard-detail-card">
-            <div class="shipyard-section-heading"><div><span class="aurora-eyebrow">COMANDO E PROPRIEDADE</span><h2>${escapeHtml(selected.name)}</h2></div><span class="aurora-chip">${selected.editable ? 'EDITÁVEL' : 'PROTEGIDA'}</span></div>
-            <div class="shipyard-ownership-grid">
-              <div><small>PROPRIETÁRIO</small><b>${escapeHtml(selected.ownerId)}</b></div>
-              <div><small>CAPITÃO</small><b>${escapeHtml(selected.captainId)}</b></div>
-              <div><small>REGISTRO</small><b>${escapeHtml(selected.id.toUpperCase())}</b></div>
-              <div><small>ESTADO</small><b>${selected.status === 'operational' ? 'OPERACIONAL' : escapeHtml(selected.status.toUpperCase())}</b></div>
-            </div>
-            ${selected.editable ? `
-              <form class="shipyard-editor" data-shipyard-editor>
-                <h3>Editar projeto</h3>
-                <label for="shipyard-edit-name">Nome</label>
-                <input id="shipyard-edit-name" maxlength="32" value="${escapeHtml(selected.name)}">
-                <label for="shipyard-edit-class">Classe</label>
-                <select id="shipyard-edit-class">
-                  <option value="scout" ${selected.classId === 'scout' ? 'selected' : ''}>Batedora</option>
-                  <option value="escort" ${selected.classId === 'escort' ? 'selected' : ''}>Escolta</option>
-                  <option value="frigate" ${selected.classId === 'frigate' ? 'selected' : ''}>Fragata</option>
-                  <option value="explorer" ${selected.classId === 'explorer' ? 'selected' : ''}>Exploração</option>
-                </select>
-                <div class="shipyard-editor-actions"><button class="aurora-action-button" type="submit">SALVAR ALTERAÇÕES</button><button class="aurora-action-button secondary" type="button" data-shipyard-randomize>GERAR OUTRO VISUAL</button></div>
-              </form>
-            ` : `
-              <div class="shipyard-locked-note"><b>AURORA-7 · RELÍQUIA HISTÓRICA</b><p>Disponível para seleção e uso. O projeto original está protegido contra alterações. A edição só será liberada quando o proprietário decidir.</p></div>
-            `}
-          </div>
-        </section>
-      </section>
-      <p class="aurora-footnote">A seleção e a propriedade são salvas no perfil local. A integração da nave procedural como veículo completo de voo — com interior, sistemas e física — será conectada em uma etapa própria; esta tela não substitui nem modifica a nave atualmente carregada no Runtime.</p>
-    `;
-
+    const playerName = String(snapshot.ownerId || 'local-player');
+    container.innerHTML =
+      '<header class="aurora-page-heading shipyard-heading"><div><span class="aurora-eyebrow">STAR FRONTIER // FROTA PESSOAL</span><h1>Seleção de nave</h1><p>Escolha uma única nave principal para este personagem.</p></div>' +
+      '<button class="aurora-back-button" type="button" data-aurora-view="home">← INÍCIO</button></header>' +
+      '<section class="shipyard-layout"><aside class="shipyard-fleet">' +
+      '<div class="shipyard-section-heading"><div><span class="aurora-eyebrow">REGISTRO DE PROPRIEDADE</span><h2>Minhas naves</h2></div><span class="aurora-chip">' + snapshot.ships.length + ' NAVES</span></div>' +
+      '<div class="shipyard-fleet-list">' + shipCards + '</div>' +
+      '<section class="shipyard-create-card"><span class="aurora-eyebrow">ESTALEIRO</span><h3>Personalizar nave</h3>' +
+      '<p>Toque no modelo 3D para abrir o ambiente exclusivo de edição. A geração de novas naves também fica dentro do editor.</p>' +
+      '<button class="aurora-action-button" type="button" data-shipyard-open-editor ' + (selected.editable ? '' : 'disabled') + '>' + (selected.editable ? 'ABRIR EDITOR 3D' : 'MODELO ORIGINAL PROTEGIDO') + '</button>' +
+      '<small>' + (selected.editable ? 'As dimensões e o formato do casco serão salvos automaticamente.' : 'A Aurora-7 mantém seu modelo original protegido contra alterações.') + '</small></section></aside>' +
+      '<section class="shipyard-detail"><div class="shipyard-preview-wrap">' +
+      '<div class="shipyard-preview-top"><span class="aurora-eyebrow">VISUALIZAÇÃO 3D · TOQUE PARA EDITAR</span><span class="aurora-chip">' + (selected.kind === 'historical' ? 'MODELO ORIGINAL' : 'GERAÇÃO PROCEDURAL') + '</span></div>' +
+      '<canvas id="shipyard-preview-canvas" aria-label="Toque para abrir o editor tridimensional da nave selecionada" style="cursor:' + (selected.editable ? 'pointer' : 'default') + '"></canvas>' +
+      '<div class="shipyard-preview-caption"><b>' + escapeHtml(selected.name) + '</b><span>' + escapeHtml(CLASS_LABELS[selected.classId] || 'Nave histórica') + ' · ' + (selected.editable ? 'EDIÇÃO DISPONÍVEL' : 'EDIÇÃO PROTEGIDA') + '</span></div></div>' +
+      '<div class="shipyard-detail-card"><div class="shipyard-section-heading"><div><span class="aurora-eyebrow">CONFIRMAÇÃO DO PERSONAGEM</span><h2>' + escapeHtml(selected.name) + '</h2></div><span class="aurora-chip">' + (selected.editable ? 'PERSONALIZÁVEL' : 'ORIGINAL') + '</span></div>' +
+      '<div class="shipyard-ownership-grid"><div><small>JOGADOR / CAPITÃO</small><b>' + escapeHtml(playerName) + '</b></div>' +
+      '<div><small>NAVE ESCOLHIDA</small><b>' + escapeHtml(selected.name) + '</b></div>' +
+      '<div><small>ID DA NAVE</small><b>' + escapeHtml(selected.id.toUpperCase()) + '</b></div>' +
+      '<div><small>PROPRIEDADE</small><b>' + escapeHtml(selected.ownerId) + '</b></div></div>' +
+      '<button class="aurora-action-button" type="button" data-shipyard-confirm>CONFIRMAR NAVE E IR AO HANGAR</button>' +
+      '<p class="aurora-footnote">A escolha só se torna definitiva ao confirmar. O personagem terá uma única nave principal selecionada; a nave anterior deixa de ser a ativa.</p></div></section></section>';
     renderPreview(selected);
     bindActions();
   }
@@ -234,48 +201,49 @@ export function createShipyardApp({ container, state, persist = () => {} } = {})
   function bindActions() {
     container.querySelectorAll('[data-ship-select]').forEach(button => {
       button.addEventListener('click', () => {
-        const result = ownership.selectShip(button.dataset.shipSelect);
-        if (result.ok) render();
+        pendingShipId = button.dataset.shipSelect;
+        render();
       });
     });
 
-    container.querySelector('[data-shipyard-create]')?.addEventListener('click', () => {
-      const name = container.querySelector('#shipyard-new-name')?.value?.trim();
-      const classId = container.querySelector('#shipyard-new-class')?.value || 'scout';
-      const seed = Math.floor(Math.random() * 0xffffffff) >>> 0;
-      ownership.createShip({ name, classId, seed });
-      render();
-    });
+    const openEditor = () => {
+      const ship = ownership.getSnapshot().ships.find(item => item.id === pendingShipId);
+      if (!ship?.editable) return;
+      editor.open(ship);
+    };
+    container.querySelector('[data-shipyard-open-editor]')?.addEventListener('click', openEditor);
+    container.querySelector('#shipyard-preview-canvas')?.addEventListener('click', openEditor);
 
-    container.querySelector('[data-shipyard-editor]')?.addEventListener('submit', event => {
-      event.preventDefault();
-      const selected = ownership.getSnapshot().selectedShip;
-      ownership.updateShip(selected.id, {
-        name: container.querySelector('#shipyard-edit-name')?.value,
-        classId: container.querySelector('#shipyard-edit-class')?.value
-      });
-      render();
-    });
-
-    container.querySelector('[data-shipyard-randomize]')?.addEventListener('click', () => {
-      const selected = ownership.getSnapshot().selectedShip;
-      ownership.updateShip(selected.id, { seed: Math.floor(Math.random() * 0xffffffff) >>> 0 });
-      render();
+    container.querySelector('[data-shipyard-confirm]')?.addEventListener('click', () => {
+      const result = ownership.selectShip(pendingShipId);
+      if (!result.ok) return;
+      state.selectedShipId = result.ship.id;
+      state.shipOwnerId = result.ship.ownerId;
+      state.ship = result.ship.name;
+      persist();
+      container.dispatchEvent(new CustomEvent('starfrontier:ship-selection-confirmed', {
+        bubbles: true,
+        detail: { shipId: result.ship.id, ownerId: result.ship.ownerId, ship: result.ship }
+      }));
+      onConfirm(result.ship);
     });
   }
 
   function show() {
     visible = true;
+    pendingShipId = ownership.getSnapshot().selectedShipId;
     render();
   }
 
   function hide() {
     visible = false;
+    editor.close({ notify: false });
     stopPreview();
   }
 
   function destroy() {
     hide();
+    editor.destroy();
     container.replaceChildren();
   }
 
