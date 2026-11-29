@@ -169,3 +169,37 @@ test('a entidade ativa acompanha o evento mesmo antes do gerenciador confirmar o
   assert.equal(entities.get('character:alexia').status, 'active');
   system.dispose();
 });
+
+
+test('lista as dez ramificações positrônicas e acompanha criação e remoção de perfis', () => {
+  const entities = new EntityManager();
+  entities.create({ id: 'planet:earth', type: 'planet', name: 'Terra' });
+  entities.create({ id: 'ship:exploration', type: 'ship', name: 'Aurora-7' });
+  const profiles = [
+    { id: 'alexia-crew', name: 'Alexia', kind: 'companion', data: { identity: 'alexia-ai', runtimeRole: 'shipboard-ai' } }
+  ];
+  const actors = { 'alexia-crew': makeActor() };
+  const documentRef = makeDocument();
+  const system = createCharacterIdentityRuntimeSystem({
+    entityManager: entities,
+    characterManager: {
+      list: () => profiles.map(profile => structuredClone(profile)),
+      getActiveId: () => 'alexia-crew'
+    },
+    resolveActor: profile => actors[profile.id] || (actors[profile.id] = makeActor()),
+    three: makeThree(),
+    documentRef
+  });
+
+  system.initialize();
+  assert.equal(entities.get('character:alexia').metadata.memory.branchIds.length, 10);
+  profiles.push({ id: 'character-new', name: 'Novo', kind: 'player', data: {} });
+  documentRef.listeners.get('starfrontier:character-roster-updated')?.({});
+  assert.equal(entities.has('character:character-new'), true);
+  assert.equal(actors['character-new'].group.children.length, 1);
+  profiles.splice(1, 1);
+  documentRef.listeners.get('starfrontier:character-roster-updated')?.({});
+  assert.equal(entities.has('character:character-new'), false);
+  assert.equal(actors['character-new'].group.children.length, 0);
+  system.dispose();
+});
