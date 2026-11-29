@@ -21,12 +21,13 @@ import { createCharacterCore } from './character/characterCore.js';
 import { createCharacterHUD } from './character/characterHUD.js';
 import { createCharacterInteractionMenu } from './character/characterInteractionMenu.js';
 import { createCharacterInteractionManager } from './character/characterInteractionManager.js';
+import { createPositronicInteractionProximity } from './character/positronic/positronicInteractionProximity.js';
 import { createCharacterAudio } from './character/characterAudio.js';
 import { createShipAudio } from './ships/shipAudio.js';
 import { audioManager } from './systems/audioManager.js';
 import { createCharacterEquipmentSystem } from './inventory/characterEquipment.js';
 const DILITHIUM_ORE_ITEM_ID = 'ore.dilithium.raw';
-import { isPilotConsoleInRange, attachCharacterToPilotConsole, returnCharacterToDeck } from './ships/bridge/commandBridge.js';
+import { isPilotConsoleInRange, attachCharacterToPilotConsole, returnCharacterToDeck, PILOT_CONSOLE_LOCAL_POSITION } from './ships/bridge/commandBridge.js';
 import { saveState as save, loadState as load } from './core/storage.js';
 import { createShipComputer } from './ships/computer/shipComputer.js';
 import { createPlanetaryTransportTerminal, createTransporterActionMenu } from './ships/computer/planetaryTransportTerminal.js';
@@ -99,6 +100,18 @@ const shipComputer = createShipComputer({
   aiDatabaseAdapter: {
     load: () => state.shipComputerAIDatabase || null,
     save: database => { state.shipComputerAIDatabase = database; save(); }
+  }
+});
+const positronicInteractionProximity = createPositronicInteractionProximity({
+  hysteresis: 0.35,
+  onInteraction: event => {
+    shipComputer.onboardAI.addBranchMemory({
+      branch: 'interaction',
+      content: 'Interação autorizada com ' + String(event.targetId),
+      tags: ['console', 'proximidade', String(event.targetId)],
+      importance: 0.35,
+      source: 'positronic-interaction'
+    });
   }
 });
 shipComputer.registerTerminal({
@@ -3008,6 +3021,13 @@ const characterInteractionCandidates = [
     activate: () => toggleEngineeringConsole()
   },
   {
+    id: 'ship-management', priority: 58, available: false,
+    label: '◎ GERENCIAMENTO', target: 'TERMINAL DE GERENCIAMENTO DA NAVE',
+    activate: () => shipManagementTerminal.getSnapshot().open
+      ? shipManagementTerminal.close()
+      : shipManagementTerminal.open('OFICIAL DE OPERAÇÕES')
+  },
+  {
     id: 'pilot-console', priority: 10, available: false,
     label: '◎ PILOTAR', target: 'PILOTAGEM DISPONÍVEL',
     activate: () => enterPilotMode()
@@ -3075,7 +3095,42 @@ function updateCharacterAction() {
     pilotAvailable = isPilotConsoleInRange(pilotPlayerWorldPosition, shipVisual);
   }
   pilotInteractionAvailable = pilotAvailable;
-  candidates[11].available = pilotAvailable;
+  candidates[12].available = pilotAvailable;
+  candidates[11].available = Boolean(shipManagementInteractionAvailable || shipManagementTerminal.getSnapshot().open);
+
+  if (!characterInWorldFrame && shipVisual) {
+    const consolePositions = {
+      'ship-management': SHIP_MANAGEMENT_TERMINAL_LOCAL_POSITION,
+      engineering: ENGINEERING_CONSOLE_LOCAL_POSITION,
+      refinery: REFINERY_TERMINAL_LOCAL_POSITION,
+      deflector: DEFLECTOR_TERMINAL_LOCAL_POSITION,
+      'dilithium-matrix': DILITHIUM_MATRIX_INTERACTION_LOCAL_POSITION,
+      'pilot-console': PILOT_CONSOLE_LOCAL_POSITION
+    };
+    const consoleRadii = {
+      'ship-management': [SHIP_MANAGEMENT_TERMINAL_DISPLAY_RADIUS, SHIP_MANAGEMENT_TERMINAL_INTERACTION_RADIUS],
+      engineering: [ENGINEERING_CONSOLE_DISPLAY_RADIUS, ENGINEERING_CONSOLE_INTERACTION_RADIUS],
+      refinery: [REFINERY_TERMINAL_DISPLAY_RADIUS, REFINERY_TERMINAL_INTERACTION_RADIUS],
+      deflector: [DEFLECTOR_TERMINAL_DISPLAY_RADIUS, DEFLECTOR_TERMINAL_INTERACTION_RADIUS],
+      'dilithium-matrix': [DILITHIUM_MATRIX_DISPLAY_RADIUS, DILITHIUM_MATRIX_INTERACTION_RADIUS],
+      'pilot-console': [5, 5]
+    };
+    const tracked = candidates.filter(candidate => consolePositions[candidate.id]);
+    const snapshot = positronicInteractionProximity.update(characterModel.group.position, tracked.map(candidate => ({
+      id: candidate.id,
+      name: candidate.target,
+      position: consolePositions[candidate.id],
+      displayRadius: consoleRadii[candidate.id][0],
+      interactionRadius: consoleRadii[candidate.id][1],
+      authorized: candidate.available === true,
+      target: candidate.id
+    })));
+    for (const candidate of tracked) {
+      candidate.available = candidate.available === true && snapshot.target?.id === candidate.id && snapshot.canInteract;
+    }
+  } else {
+    positronicInteractionProximity.reset();
+  }
 
   characterInteractionFallback.hidden = Boolean(nearbyElevator);
   characterInteractionFallback.target = nearbyElevator
