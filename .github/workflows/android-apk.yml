@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/character-inventory-profiles
+      - feature/alexia-embodied-awareness
       - feature/landing-autopilot-throttle-toggle
       - feature/lunar-world-core-2026-11-23
       - feature/planetary-transport-terrain-reference-cores
