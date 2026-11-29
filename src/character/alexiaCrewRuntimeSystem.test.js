@@ -78,3 +78,27 @@ test('desligamento libera o vínculo com a IA e o estado do ator', () => {
   assert.equal(actor.disposed, true);
   assert.equal('alexiaCrew' in context, false);
 });
+
+test('a tripulante deixa de executar autonomia enquanto está sob controle do jogador', () => {
+  const actor = makeActor();
+  let playerControlled = true;
+  let updates = 0;
+  actor.update = () => { updates += 1; };
+  const runtime = createAlexiaCrewRuntimeSystem({
+    getActor: () => actor,
+    isPlayerControlled: () => playerControlled
+  });
+  const context = {};
+  runtime.initialize(context);
+
+  assert.equal(context.alexiaCrew.move({ direction: 'forward' }).accepted, false);
+  runtime.update(1);
+  assert.equal(actor.group.position.z, 0);
+  assert.equal(updates, 0);
+
+  playerControlled = false;
+  assert.equal(context.alexiaCrew.move({ direction: 'forward', durationSeconds: 0.5 }).accepted, true);
+  runtime.update(0.5);
+  assert.equal(actor.group.position.z, -1.1);
+  assert.equal(updates, 1);
+});
