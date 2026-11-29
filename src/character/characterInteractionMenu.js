@@ -2,7 +2,7 @@
  * Full-screen crew control panel connected to the Ship Computer's single
  * positronic crew controller. The contextual circle is intentionally removed.
  */
-export function createCharacterInteractionMenu({ root, camera, actor, onConfirm }) {
+export function createCharacterInteractionMenu({ root, camera, actor, onConfirm, isConnected = () => true }) {
   if (!root || !camera || !actor) throw new TypeError('Painel de tripulante sem dependências.');
 
   const panel = document.createElement('section');
@@ -134,7 +134,7 @@ export function createCharacterInteractionMenu({ root, camera, actor, onConfirm 
 
   function open() {
     panel.classList.remove('hidden');
-    setConnection(true);
+    setConnection(Boolean(isConnected?.()));
     setPowered(powered);
   }
 
