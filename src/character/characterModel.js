@@ -59,11 +59,12 @@ export function createCharacterModel(options = {}) {
   const skinColor = options.skinColor ?? 0xc88963;
   const hairColor = options.hairColor ?? 0x30231e;
   const feminine = options.gender === 'female';
+  const android = options.android === true;
 
   const materials = {
-    skin: material(skinColor, 0.88),
+    skin: material(android ? 0xd8d9d3 : skinColor, android ? 0.34 : 0.88, android ? 0.28 : 0.04),
     hair: material(hairColor, 0.94),
-    eyes: material(0x211b18, 0.3),
+    eyes: android ? new THREE.MeshStandardMaterial({ color: 0xd9a94d, emissive: 0x9b6a1c, emissiveIntensity: 0.75, roughness: 0.22, metalness: 0.38 }) : material(0x211b18, 0.3),
     shirt: material(0x344b5b, 0.9),
     jacket: material(options.clothingColor ?? 0x526879, 0.88),
     trousers: material(0x303b48, 0.92),
@@ -131,6 +132,32 @@ export function createCharacterModel(options = {}) {
   // Cabelo curto como parte estética do corpo; headwear continua sendo slot separado.
   sphere(parts.head, 0.139, materials.hair, [0, 0.085, 0.018], 'hair-cap', 20, 12);
   sphere(parts.head, 0.09, materials.hair, [0, 0.035, 0.095], 'rear-hair', 16, 10);
+
+  if (android) {
+    // Identidade androide original da Alexia, preservando o rig existente.
+    for (const child of parts.head.children) {
+      if (child.name.includes('hair')) child.visible = false;
+    }
+    const androidMetal = material(0x9babb2, 0.28, 0.82);
+    const androidGold = new THREE.MeshStandardMaterial({
+      color: 0xb58a43, roughness: 0.3, metalness: 0.78,
+      emissive: 0x3d2508, emissiveIntensity: 0.22
+    });
+    box(parts.head, [0.055, 0.018, 0.012], androidGold, [0, 0.119, -0.119], 'positronic-forehead-inlay');
+    for (const side of [-1, 1]) {
+      box(parts.head, [0.018, 0.075, 0.075], androidMetal,
+        [side * 0.126, 0.012, 0.005], side < 0 ? 'android-left-temple' : 'android-right-temple');
+      sphere(parts.head, 0.012, androidGold,
+        [side * 0.052, 0.035, -0.137], side < 0 ? 'android-left-eye-glow' : 'android-right-eye-glow', 10, 8);
+    }
+    const positronicBadge = new THREE.Group();
+    positronicBadge.name = 'alexia-positronic-identification';
+    parts.torso.add(positronicBadge);
+    box(positronicBadge, [0.15, 0.12, 0.018], androidMetal, [0, 0.22, -0.235], 'android-chest-plaque');
+    sphere(positronicBadge, 0.025, androidGold, [0, 0.22, -0.25], 'positronic-core-emblem', 14, 10);
+    box(parts.neck, [0.16, 0.025, 0.14], androidGold, [0, -0.018, 0], 'android-neck-collar');
+  }
+
   if (feminine) {
     // Silhueta e cabelo próprios da Alexia; não altera o modelo masculino do jogador.
     parts.torso.scale.x = 0.94;
@@ -328,7 +355,9 @@ export function createCharacterModel(options = {}) {
   }
 
   root.scale.setScalar(scale);
-  root.userData.characterType = 'humanoid-explorer';
+  root.userData.characterType = android ? 'positronic-android' : 'humanoid-explorer';
+  root.userData.android = android;
+  root.userData.identity = android ? 'Alexia' : null;
   root.userData.height = 1.8 * scale;
   root.userData.parts = parts;
   root.userData.materials = materials;
