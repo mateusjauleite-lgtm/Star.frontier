@@ -178,7 +178,7 @@ export function createShipyardEditor({ ownership, onReturn = () => {}, onShipCha
     });
     overlay.querySelector('[data-editor-new-ship]')?.addEventListener('click', () => {
       const seed = Math.floor(Math.random() * 0xffffffff) >>> 0;
-      const result = ownership.createShip({ classId: currentShip.classId, seed });
+      const result = ownership.createShip({ classId: currentShip.classId, seed, select: false });
       if (result.ok) {
         currentShip = result.ship;
         onShipChanged(result.ship);
