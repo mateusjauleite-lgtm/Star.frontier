@@ -3123,7 +3123,8 @@ function updateCharacterAction() {
       displayRadius: consoleRadii[candidate.id][0],
       interactionRadius: consoleRadii[candidate.id][1],
       authorized: candidate.available === true,
-      target: candidate.id
+      target: candidate.id,
+      activate: candidate.activate
     })));
     for (const candidate of tracked) {
       candidate.available = candidate.available === true && snapshot.target?.id === candidate.id && snapshot.canInteract;
