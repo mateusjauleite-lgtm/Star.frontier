@@ -56,7 +56,9 @@ export function createRuntimeMemoryManager({
     const factor = ADAPTIVE_FACTORS[adaptiveLevel] ?? 1;
     return {
       maxTiles: Math.max(8, Math.floor(base.maxTiles * factor)),
-      maxCachedTiles: Math.max(16, Math.floor(base.maxCachedTiles * factor))
+      // DEM samples also feed collision; keep the established 96-tile LRU cap
+      // until cache pinning can explicitly protect every active collision region.
+      maxCachedTiles: 96
     };
   };
 
