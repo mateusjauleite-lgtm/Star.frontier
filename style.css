@@ -2832,3 +2832,8 @@ body * {
 #game-menu-modal .pause-view.hidden{display:none!important}
 #game-menu-modal .pause-settings-panel.hidden{display:none!important}
 #game-menu-modal .pause-memory-panel.hidden{display:none!important}
+
+#game-menu-modal .pause-topbar{box-sizing:border-box;padding-top:env(safe-area-inset-top);padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right));height:calc(58px + env(safe-area-inset-top));flex-basis:calc(58px + env(safe-area-inset-top))}
+#game-menu-modal .pause-sidebar{padding-left:max(11px,env(safe-area-inset-left))}
+#game-menu-modal .pause-taskbar{box-sizing:border-box;padding-right:max(14px,env(safe-area-inset-right));padding-bottom:env(safe-area-inset-bottom)}
+@media(max-width:760px){#game-menu-modal .pause-topbar{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}#game-menu-modal .pause-sidebar{padding-left:max(7px,env(safe-area-inset-left))}}
