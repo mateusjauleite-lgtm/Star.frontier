@@ -69,3 +69,19 @@ test('edited dimensions stay within safe geometry bounds', () => {
   assert.deepEqual(ship.userData.proceduralShip.dimensions, { length: 100, width: 10, height: 22 });
   ship.userData.disposeProceduralShip();
 });
+
+test('hull profile selection changes the generated hull outline', () => {
+  const needle = createProceduralShip({ THREE, seed: 3, classId: 'scout', design: { hullProfile: 'needle' } });
+  const broad = createProceduralShip({ THREE, seed: 3, classId: 'scout', design: { hullProfile: 'broad' } });
+  const needleHull = needle.getObjectByName('Procedural-Hull');
+  const broadHull = broad.getObjectByName('Procedural-Hull');
+  needleHull.geometry.computeBoundingBox();
+  broadHull.geometry.computeBoundingBox();
+  const needleWidth = needleHull.geometry.boundingBox.max.x - needleHull.geometry.boundingBox.min.x;
+  const broadWidth = broadHull.geometry.boundingBox.max.x - broadHull.geometry.boundingBox.min.x;
+  assert.ok(broadWidth > needleWidth);
+  assert.equal(needle.userData.proceduralShip.hullProfile, 'needle');
+  assert.equal(broad.userData.proceduralShip.hullProfile, 'broad');
+  needle.userData.disposeProceduralShip();
+  broad.userData.disposeProceduralShip();
+});
