@@ -18,6 +18,7 @@ import { EXTERNAL_ELEVATOR_CONFIG } from './ships/externalElevator.js';
 import { getLandingSite } from './ships/flight/landingSites.js';
 import { state, resetTransientState } from './core/state.js';
 import { createCharacterCore } from './character/characterCore.js';
+import { getCharacterManager } from './character/characterManagerService.js';
 import { createCharacterHUD } from './character/characterHUD.js';
 import { createCharacterInteractionMenu } from './character/characterInteractionMenu.js';
 import { createCharacterInteractionManager } from './character/characterInteractionManager.js';
@@ -1119,6 +1120,11 @@ async function startGame() {
         memoryManager: memoryManagerSystem,
         audioManager,
         getAlexiaCharacter: () => alexiaCharacter,
+        characterManager: getCharacterManager(),
+        onCharacterProfileChange: profile => {
+          state.character = profile?.name || state.character;
+          globalThis.__starFrontierActiveCharacterProfile = profile || null;
+        },
         onAlexiaCrewReady: controller => { alexiaCrewController = controller; },
         shipManagementTerminal,
         onDeflectorCreated: deflectorRuntime => { window.__starFrontierDeflectorRuntime = deflectorRuntime; },
@@ -1457,6 +1463,7 @@ async function init3D() {
     },
     loadingStep,
     characterCore,
+    characterProfile: getCharacterManager().getActive(),
     characterEquipment,
     characterYaw,
     shipLandingTelemetry

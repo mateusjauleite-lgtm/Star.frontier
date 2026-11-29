@@ -3,6 +3,7 @@ import { state } from '../../state.js';
 import { saveState } from '../../storage.js';
 import { createEntityRuntimeSystem } from './entitySystem.js';
 import { createCharacterRuntimeSystem } from './characterSystem.js';
+import { createCharacterRosterRuntimeSystem } from './characterRosterSystem.js';
 import { createWorldRuntimeSystem } from './worldSystem.js';
 import { createShipComputerRuntimeSystem } from './shipComputerSystem.js';
 import { createShipManagementTerminalRuntimeSystem } from '../../../ships/computer/managementTerminal/managementTerminalController.js';
@@ -27,6 +28,8 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
   const {
     entityManager = new EntityManager(),
     character,
+    characterManager,
+    onCharacterProfileChange = () => {},
     world,
     shipComputer,
     shipManagementTerminal,
@@ -58,6 +61,10 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
   if (audioManager) runtime.registerSystem('audio-microphone', createAudioMicrophoneRuntimeSystem(audioManager));
   runtime.registerSystem('entity-manager', createEntityRuntimeSystem({ manager: entityManager }));
   runtime.registerSystem('character', createCharacterRuntimeSystem(character));
+  if (characterManager) runtime.registerSystem('character-roster', createCharacterRosterRuntimeSystem({
+    manager: characterManager,
+    onProfileChange: onCharacterProfileChange
+  }));
   runtime.registerSystem('world', createWorldRuntimeSystem(world));
   const shipComputerRuntime = shipComputer && typeof shipComputer.registerSystems === 'function'
     ? { ...shipComputer, onboardAI: shipComputer.onboardAI || null, registerSystems: () => shipComputer.registerSystems(deflector) }
