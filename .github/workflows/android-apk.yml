@@ -41,6 +41,7 @@ on:
       - feature/aurora-propulsion-warp-nacelle-interiors
   pull_request:
     branches:
+      - feature/alexia-positronic-gameplay
       - feature/alexia-chat-core
       - feature/core-runtime-foundation
       - feature/refinery-core-energy-final-validation
