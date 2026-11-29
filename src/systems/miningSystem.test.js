@@ -6,7 +6,7 @@ import { RESOURCE_IDS } from '../core/resources/resourceCatalog.js';
 function setup({ ore = 10, dilithium = 0, active = true, refinerySpace = 200 } = {}) {
   const state = { cargo: 0, ore: 0, miningDrill: 'Broca padrão' };
   const asteroid = {
-    position: { distanceTo: () => 5 },
+    position: { x: 5, y: 0, z: 0, distanceTo: other => Math.hypot(5 - other.x, -other.y, -other.z) },
     userData: {
       ore,
       resources: dilithium ? { [RESOURCE_IDS.DILITHIUM_ORE]: { amount: dilithium, purity: 0.9 } } : {}
@@ -18,7 +18,7 @@ function setup({ ore = 10, dilithium = 0, active = true, refinerySpace = 200 } =
     state,
     isActive: () => active,
     getAsteroids: () => [asteroid],
-    getShip: () => ({ position: {} }),
+    getShip: () => ({ position: { x: 0, y: 0, z: 0 } }),
     setAsteroids() {},
     save: () => calls.save++,
     updateWallet: () => calls.wallet++,
