@@ -39,3 +39,22 @@ test('unknown classes safely fall back to scout and profiles are copied', () => 
 test('rejects missing Three.js dependency', () => {
   assert.throws(() => createProceduralShip(), /Three.js/);
 });
+
+test('saved design dimensions change the generated hull geometry', () => {
+  const base = createProceduralShip({ THREE, seed: 77, classId: 'scout' });
+  const edited = createProceduralShip({
+    THREE,
+    seed: 77,
+    classId: 'scout',
+    design: { dimensions: { length: 52, width: 27, height: 11 } }
+  });
+  assert.deepEqual(base.userData.proceduralShip.dimensions, { length: 34, width: 19, height: 7 });
+  assert.deepEqual(edited.userData.proceduralShip.dimensions, { length: 52, width: 27, height: 11 });
+  const baseBounds = new THREE.Box3().setFromObject(base);
+  const editedBounds = new THREE.Box3().setFromObject(edited);
+  assert.ok(editedBounds.max.z - editedBounds.min.z > baseBounds.max.z - baseBounds.min.z);
+  assert.ok(editedBounds.max.x - editedBounds.min.x > baseBounds.max.x - baseBounds.min.x);
+  assert.ok(editedBounds.max.y - editedBounds.min.y > baseBounds.max.y - baseBounds.min.y);
+  base.userData.disposeProceduralShip();
+  edited.userData.disposeProceduralShip();
+});
