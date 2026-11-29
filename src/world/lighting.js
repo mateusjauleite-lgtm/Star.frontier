@@ -1,10 +1,19 @@
 import * as THREE from 'three';
 
-// Referencial espacial fixo do sistema. O Sol fica dez vezes mais distante
-// sem alterar a direção da luz em relação à Terra.
-export const SUN_DISTANCE_SCALE = 12;
-const SUN_POSITION_BASE = new THREE.Vector3(-1760, 922, -2526).multiplyScalar(SUN_DISTANCE_SCALE);
-const SUN_RADIUS = 1800;
+// O sistema usa a antiga unidade de 600 u como referência de escala.
+// A apresentação agora preserva os valores físicos: 1 AU de distância e
+// raio solar real, sem alterar a simulação orbital em SI.
+export const SUN_DISTANCE_SCALE = 1;
+export const EARTH_REFERENCE_RADIUS_UNITS = 600;
+export const EARTH_MEAN_RADIUS_METERS = 6_371_008.8;
+export const SUN_MEAN_RADIUS_METERS = 695_700_000;
+export const ASTRONOMICAL_UNIT_METERS = 149_597_870_700;
+const LEGACY_SUN_DISTANCE_UNITS = EARTH_REFERENCE_RADIUS_UNITS *
+  (ASTRONOMICAL_UNIT_METERS / EARTH_MEAN_RADIUS_METERS);
+const SUN_DIRECTION_BASE = new THREE.Vector3(-1760, 922, -2526).normalize();
+const SUN_POSITION_BASE = SUN_DIRECTION_BASE.clone().multiplyScalar(LEGACY_SUN_DISTANCE_UNITS);
+const SUN_RADIUS = EARTH_REFERENCE_RADIUS_UNITS *
+  (SUN_MEAN_RADIUS_METERS / EARTH_MEAN_RADIUS_METERS);
 const STAR_FIELD_RADIUS = 6500;
 const STAR_FIELD_COUNT = 8800;
 
@@ -30,10 +39,68 @@ export function createSpaceLighting(scene, options = {}) {
   sun.position.copy(sunPosition);
   scene.add(sun);
 
+  const sunCoreMaterial = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: `
+      varying vec2 vUv;
+      varying vec3 vViewNormal;
+      void main() {
+        vUv = uv;
+        vViewNormal = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec2 vUv;
+      varying vec3 vViewNormal;
+      uniform float uTime;
+      float hash(vec3 p) {
+        p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
+        p *= 17.0;
+        return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+      }
+      float noise(vec3 p) {
+        vec3 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x),
+                       mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+                   mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x),
+                       mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
+      }
+      float fbm(vec3 p) {
+        float value = 0.0;
+        float amplitude = 0.5;
+        for (int i = 0; i < 5; i++) {
+          value += noise(p) * amplitude;
+          p *= 2.03;
+          amplitude *= 0.5;
+        }
+        return value;
+      }
+      void main() {
+        vec3 p = vec3(vUv.x * 19.0, vUv.y * 10.0, uTime * 0.018);
+        float granulation = fbm(p);
+        float turbulence = fbm(p * 2.4 + vec3(0.0, uTime * 0.009, 3.7));
+        float filaments = sin((vUv.y * 95.0 + granulation * 18.0) + uTime * 0.04);
+        float activity = smoothstep(0.28, 0.78, granulation * 0.72 + turbulence * 0.42);
+        vec3 deep = vec3(0.72, 0.105, 0.012);
+        vec3 orange = vec3(1.0, 0.30, 0.025);
+        vec3 gold = vec3(1.0, 0.78, 0.30);
+        vec3 color = mix(deep, orange, smoothstep(0.18, 0.72, granulation));
+        color = mix(color, gold, activity * 0.58);
+        color += vec3(0.12, 0.035, 0.004) * max(filaments, 0.0) * turbulence;
+        float limb = 0.48 + 0.52 * pow(max(dot(normalize(vViewNormal), vec3(0.0, 0.0, 1.0)), 0.0), 0.42);
+        gl_FragColor = vec4(color * limb * 1.35, 1.0);
+      }
+    `,
+    fog: false,
+    toneMapped: false
+  });
   const sunCore = new THREE.Mesh(
-    new THREE.SphereGeometry(sunRadius, 64, 48),
-    new THREE.MeshBasicMaterial({ color: 0xffc45c, fog: false })
+    new THREE.SphereGeometry(sunRadius, 96, 64),
+    sunCoreMaterial
   );
+  sunCore.name = 'StarFrontier-Solar-Photosphere';
   sun.add(sunCore);
 
   const sunGlow = new THREE.Mesh(
@@ -152,6 +219,8 @@ export function createSpaceLighting(scene, options = {}) {
     sun,
     update(deltaSeconds, observerPosition, warp = {}) {
       const dt = Math.max(0, Number(deltaSeconds) || 0);
+      sunCoreMaterial.uniforms.uTime.value += Math.min(dt, 0.1);
+      sunCore.rotation.y += dt * 0.0007;
       if (observerPosition) {
         stars.position.copy(observerPosition);
         streaks.position.copy(observerPosition);
