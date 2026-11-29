@@ -72,12 +72,21 @@ export function createShipyardApp({ container, state, persist = () => {} } = {})
     camera.position.set(distance * 0.72, distance * 0.42, distance);
     camera.lookAt(0, 0, 0);
 
-    renderer = new THREE.WebGLRenderer({
-      canvas,
-      antialias: false,
-      alpha: false,
-      powerPreference: 'low-power'
-    });
+    try {
+      renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: false,
+        alpha: false,
+        powerPreference: 'low-power'
+      });
+    } catch (error) {
+      const note = document.createElement('p');
+      note.className = 'shipyard-preview-fallback';
+      note.textContent = 'A visualização 3D não pôde ser iniciada neste momento. A frota continua disponível.';
+      canvas.replaceWith(note);
+      stopPreview();
+      return;
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.15));
     renderer.setClearColor(0x061321, 1);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -118,10 +127,14 @@ export function createShipyardApp({ container, state, persist = () => {} } = {})
     window.addEventListener('resize', resize);
     resize();
 
-    const tick = () => {
+    let lastFrameAt = 0;
+    const tick = timestamp => {
       if (!visible || !renderer || !scene || !camera) return;
-      previewModel.rotation.y += 0.0028;
-      renderer.render(scene, camera);
+      if (timestamp - lastFrameAt >= 33) {
+        previewModel.rotation.y += 0.0036;
+        renderer.render(scene, camera);
+        lastFrameAt = timestamp;
+      }
       animationFrame = requestAnimationFrame(tick);
     };
     animationFrame = requestAnimationFrame(tick);
