@@ -79,3 +79,19 @@ test('gerar uma nave no editor salva o projeto sem confirmar a nave principal', 
   assert.equal(manager.selectShip(result.ship.id).ok, true);
   assert.equal(manager.getSnapshot().selectedShipId, result.ship.id);
 });
+
+test('autosaved geometry belongs to one selected ship after explicit confirmation', () => {
+  const { manager } = setup();
+  const draft = manager.createShip({ classId: 'explorer', seed: 701, select: false }).ship;
+  const edited = manager.updateShip(draft.id, {
+    design: { dimensions: { length: 72, width: 41, height: 15 }, hullProfile: 'broad' }
+  });
+  assert.equal(edited.ok, true);
+  assert.deepEqual(edited.ship.design.dimensions, { length: 72, width: 41, height: 15 });
+  assert.equal(edited.ship.design.hullProfile, 'broad');
+  assert.equal(manager.getSnapshot().selectedShipId, 'aurora-7');
+  assert.equal(manager.selectShip(draft.id).ok, true);
+  const snapshot = manager.getSnapshot();
+  assert.equal(snapshot.selectedShipId, draft.id);
+  assert.equal(snapshot.ships.filter(ship => ship.id === snapshot.selectedShipId).length, 1);
+});
