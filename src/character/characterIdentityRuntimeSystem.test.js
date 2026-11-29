@@ -171,7 +171,7 @@ test('a entidade ativa acompanha o evento mesmo antes do gerenciador confirmar o
 });
 
 
-test('lista as dez ramificações positrônicas e acompanha criação e remoção de perfis', () => {
+test('lista as onze ramificações positrônicas e acompanha criação e remoção de perfis', () => {
   const entities = new EntityManager();
   entities.create({ id: 'planet:earth', type: 'planet', name: 'Terra' });
   entities.create({ id: 'ship:exploration', type: 'ship', name: 'Aurora-7' });
@@ -192,7 +192,7 @@ test('lista as dez ramificações positrônicas e acompanha criação e remoçã
   });
 
   system.initialize();
-  assert.equal(entities.get('character:alexia').metadata.memory.branchIds.length, 10);
+  assert.equal(entities.get('character:alexia').metadata.memory.branchIds.length, 11);
   profiles.push({ id: 'character-new', name: 'Novo', kind: 'player', data: {} });
   documentRef.listeners.get('starfrontier:character-roster-updated')?.({});
   assert.equal(entities.has('character:character-new'), true);
