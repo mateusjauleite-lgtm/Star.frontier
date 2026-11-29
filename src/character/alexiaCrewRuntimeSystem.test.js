@@ -78,3 +78,25 @@ test('desligamento libera o vínculo com a IA e o estado do ator', () => {
   assert.equal(actor.disposed, true);
   assert.equal('alexiaCrew' in context, false);
 });
+
+test('Runtime acessa o kernel positrônico pelo userData do grupo sem alterar o ator congelado', () => {
+  const actor = makeActor();
+  let kernelCalls = 0;
+  actor.group.userData = {
+    positronicKernel: {
+      movementDelta(x, y, speed, deltaSeconds) {
+        kernelCalls += 1;
+        return [x * speed * deltaSeconds, -y * speed * deltaSeconds];
+      }
+    }
+  };
+  Object.freeze(actor);
+  const runtime = createAlexiaCrewRuntimeSystem({ getActor: () => actor, moveSpeed: 2 });
+  const context = {};
+  runtime.initialize(context);
+  context.alexiaCrew.move({ direction: 'forward', durationSeconds: 1 });
+  runtime.update(0.5);
+  assert.equal(kernelCalls, 1);
+  assert.equal(actor.group.position.z, -1);
+  runtime.shutdown(context);
+});
