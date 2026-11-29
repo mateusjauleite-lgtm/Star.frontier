@@ -99,7 +99,7 @@ export function createAlexiaCrewRuntimeSystem({
         if (magnitude > 0) {
           const x = movement.x / Math.max(1, magnitude);
           const y = movement.y / Math.max(1, magnitude);
-          const displacement = actor.positronicKernel?.movementDelta?.(
+          const displacement = actor.group.userData?.positronicKernel?.movementDelta?.(
             movement.x, movement.y, moveSpeed, movementDelta
           ) || [x * moveSpeed * movementDelta, -y * moveSpeed * movementDelta];
           actor.group.position.x += displacement[0];
