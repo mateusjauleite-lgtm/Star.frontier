@@ -459,89 +459,114 @@
       </section>
     </div>
 
-    <!-- MENU DE PAUSA -->
-    <div id="game-menu-modal" class="modal hidden">
+    <!-- MENU DE PAUSA · AURORA OS EM TELA INTEIRA -->
+    <div id="game-menu-modal" class="modal pause-shell hidden" aria-hidden="true">
+      <section class="pause-os" aria-label="Menu de pausa da AURORA OS">
+        <header class="pause-topbar">
+          <div class="pause-brand">
+            <span class="management-os-mark">A7</span>
+            <span><b>AURORA OS</b><small>MENU DE PAUSA · SESSÃO DE EXPLORAÇÃO</small></span>
+          </div>
+          <div class="pause-top-status"><i></i> SESSÃO PAUSADA</div>
+        </header>
 
-      <div class="modal-card">
-        <h2>AURORA OS</h2>
-        <small class="pause-session-kicker">SESSÃO ATIVA</small>
-        <section id="pause-session-overview" class="pause-session-overview" aria-label="Estado atual da exploração">
-          <div><small>PERSONAGEM</small><b id="pause-session-character">Explorador</b><span id="pause-session-captain">Perfil local</span></div>
-          <div><small>AMBIENTE ATUAL</small><b id="pause-session-environment">Aurora-7 · Deck 1</b></div>
-          <div><small>MODO</small><b id="pause-session-mode">A pé</b></div>
-          <div><small>NAVE ATIVA</small><b id="pause-session-ship">Aurora-7</b></div>
-        </section>
+        <div class="pause-os-body">
+          <aside id="pause-menu-actions" class="pause-sidebar" aria-label="Aplicativos e ações da pausa">
+            <div class="pause-sidebar-heading">APLICATIVOS</div>
+            <button id="pause-overview-btn" class="pause-nav-link is-selected" type="button" aria-pressed="true"><span>▦</span><b>Visão geral</b></button>
+            <button id="pause-settings-btn" class="pause-nav-link" type="button" aria-pressed="false"><span>⚙</span><b>Configurações</b></button>
+            <button id="pause-memory-btn" class="pause-nav-link" type="button" aria-pressed="false"><span>▤</span><b>Gerenciamento de memória</b></button>
+            <button id="edit-character-hud-btn" class="pause-nav-link" type="button" aria-pressed="false"><span>⌗</span><b>Editor de HUD</b></button>
+            <div class="pause-sidebar-actions">
+              <button id="resume-btn" class="pause-resume-button" type="button">RETOMAR EXPLORAÇÃO</button>
+              <button id="return-menu-btn" class="pause-return-button" type="button">VOLTAR AO MENU</button>
+            </div>
+          </aside>
 
-        <div id="pause-menu-actions">
-          <button id="resume-btn" class="primary" type="button">RETOMAR EXPLORAÇÃO</button>
-          <button id="pause-settings-btn" class="secondary" type="button">CONFIGURAÇÕES</button>
-          <button id="pause-memory-btn" class="secondary" type="button">GERENCIAMENTO DE MEMÓRIA</button>
-          <button id="edit-character-hud-btn" class="secondary" type="button">EDITOR DE HUD</button>
-          <button id="return-menu-btn" class="secondary" type="button">VOLTAR AO MENU</button>
+          <main class="pause-content" aria-live="polite">
+            <section id="pause-overview-panel" class="pause-view" aria-label="Visão geral da sessão">
+              <div class="pause-page-heading">
+                <div><span class="pause-eyebrow">AURORA OS / SESSÃO ATIVA</span><h2>Visão geral</h2><p>Estado atual do personagem, ambiente e nave.</p></div>
+                <span class="pause-page-chip">PAUSADO</span>
+              </div>
+              <section id="pause-session-overview" class="pause-session-overview" aria-label="Estado atual da exploração">
+                <div><small>PERSONAGEM</small><b id="pause-session-character">Explorador</b><span id="pause-session-captain">Perfil local</span></div>
+                <div><small>AMBIENTE ATUAL</small><b id="pause-session-environment">Aurora-7 · Deck 1</b></div>
+                <div><small>MODO</small><b id="pause-session-mode">A pé</b></div>
+                <div><small>NAVE ATIVA</small><b id="pause-session-ship">Aurora-7</b></div>
+              </section>
+              <p class="pause-overview-note">A sessão está pausada. Selecione uma seção na barra lateral para consultar ou ajustar os recursos disponíveis.</p>
+            </section>
+
+            <section id="pause-settings-panel" class="pause-view pause-settings-panel hidden" aria-label="Configurações do jogo">
+              <div class="pause-page-heading">
+                <div><span class="pause-eyebrow">AURORA OS / PREFERÊNCIAS</span><h2>Configurações</h2><p>Ajustes de gráficos, câmera e tempo astronômico.</p></div>
+              </div>
+              <div class="field-row">
+                <label for="pause-quality">Qualidade gráfica</label>
+                <select id="pause-quality">
+                  <option value="Suave">Suave</option>
+                  <option value="Padrão">Padrão</option>
+                  <option value="Alto">Alto</option>
+                  <option value="Ultra">Ultra</option>
+                </select>
+              </div>
+              <small>Os perfis ajustam a resolução de renderização e a filtragem das texturas.</small>
+              <div class="field-row">
+                <label for="pause-sens">Sensibilidade da câmera <output id="pause-sens-value">1,0</output></label>
+                <input id="pause-sens" type="range" min=".5" max="2" step=".1" value="1">
+              </div>
+              <div class="field-row">
+                <label for="pause-camera-height">Altura da câmera de exploração <output id="pause-camera-height-value">1,78</output></label>
+                <input id="pause-camera-height" type="range" min="1.4" max="2.3" step=".02" value="1.78">
+              </div>
+              <div class="field-row">
+                <label for="pause-camera-distance">Distância da câmera de exploração <output id="pause-camera-distance-value">3,65</output></label>
+                <input id="pause-camera-distance" type="range" min="2.6" max="5" step=".05" value="3.65">
+              </div>
+              <div class="field-row">
+                <label for="pause-time-scale">Velocidade do tempo astronômico</label>
+                <select id="pause-time-scale">
+                  <option value="1">1× · Normal</option>
+                  <option value="10">10×</option>
+                  <option value="60">60×</option>
+                  <option value="300">300×</option>
+                </select>
+              </div>
+              <small>Altera somente a evolução do tempo astronômico; não acelera a física da nave nem do personagem.</small>
+              <p class="settings-performance-readout">Desempenho: <b id="pause-fps-value">--</b> FPS (última leitura)</p>
+              <button id="pause-settings-back-btn" class="pause-back-button" type="button">← VISÃO GERAL</button>
+            </section>
+
+            <section id="pause-memory-panel" class="pause-view pause-memory-panel hidden" aria-label="Gerenciamento de memória">
+              <div class="pause-page-heading">
+                <div><span class="pause-eyebrow">AURORA OS / RUNTIME</span><h2>Gerenciamento de memória</h2><p>Monitoramento automático dos recursos da sessão.</p></div>
+                <b id="pause-memory-state">AUTOMÁTICO</b>
+              </div>
+              <div class="pause-memory-grid">
+                <div><small>FPS</small><b id="pause-memory-fps">--</b></div>
+                <div><small>TEMPO DE QUADRO</small><b id="pause-memory-frame-time">--</b></div>
+                <div><small>GEOMETRIAS GPU</small><b id="pause-memory-geometries">--</b></div>
+                <div><small>TEXTURAS GPU</small><b id="pause-memory-textures">--</b></div>
+                <div><small>OBJETOS / MALHAS</small><b id="pause-memory-objects">--</b></div>
+                <div><small>TILES ATIVOS / LIMITE</small><b id="pause-memory-tiles">--</b></div>
+                <div><small>DEM EM CACHE / LIMITE</small><b id="pause-memory-dem">--</b></div>
+                <div><small>HEAP JAVASCRIPT</small><b id="pause-memory-heap">Não disponível</b></div>
+              </div>
+              <p id="pause-memory-profile">Perfil gráfico · nível adaptativo</p>
+              <small id="pause-memory-queues">As filas serão exibidas quando o mundo estiver carregado.</small>
+              <p class="pause-memory-note">A gestão é automática durante a gameplay. Recursos ainda usados pela nave, pelo personagem ou pela região ativa não são descartados para liberar memória.</p>
+              <button id="pause-memory-back-btn" class="pause-back-button" type="button">← VISÃO GERAL</button>
+            </section>
+          </main>
         </div>
 
-        <section id="pause-settings-panel" class="pause-settings-panel hidden" aria-label="Configurações do jogo">
-          <h3>CONFIGURAÇÕES</h3>
-          <div class="field-row">
-            <label for="pause-quality">Qualidade gráfica</label>
-            <select id="pause-quality">
-              <option value="Suave">Suave</option>
-              <option value="Padrão">Padrão</option>
-              <option value="Alto">Alto</option>
-              <option value="Ultra">Ultra</option>
-            </select>
-          </div>
-          <small>Os perfis ajustam a resolução de renderização e a filtragem das texturas.</small>
-          <div class="field-row">
-            <label for="pause-sens">Sensibilidade da câmera <output id="pause-sens-value">1,0</output></label>
-            <input id="pause-sens" type="range" min=".5" max="2" step=".1" value="1">
-          </div>
-          <div class="field-row">
-            <label for="pause-camera-height">Altura da câmera de exploração <output id="pause-camera-height-value">1,78</output></label>
-            <input id="pause-camera-height" type="range" min="1.4" max="2.3" step=".02" value="1.78">
-          </div>
-          <div class="field-row">
-            <label for="pause-camera-distance">Distância da câmera de exploração <output id="pause-camera-distance-value">3,65</output></label>
-            <input id="pause-camera-distance" type="range" min="2.6" max="5" step=".05" value="3.65">
-          </div>
-          <div class="field-row">
-            <label for="pause-time-scale">Velocidade do tempo astronômico</label>
-            <select id="pause-time-scale">
-              <option value="1">1× · Normal</option>
-              <option value="10">10×</option>
-              <option value="60">60×</option>
-              <option value="300">300×</option>
-            </select>
-          </div>
-          <small>Altera somente a evolução do tempo astronômico; não acelera a física da nave nem do personagem.</small>
-          <p class="settings-performance-readout">Desempenho: <b id="pause-fps-value">--</b> FPS (última leitura)</p>
-          <button id="pause-settings-back-btn" class="secondary" type="button">VOLTAR</button>
-        </section>
-
-        <section id="pause-memory-panel" class="pause-memory-panel hidden" aria-label="Gerenciamento de memória">
-          <header>
-            <div><small>RUNTIME · RECURSOS</small><h3>GERENCIAMENTO DE MEMÓRIA</h3></div>
-            <b id="pause-memory-state">AUTOMÁTICO</b>
-          </header>
-          <div class="pause-memory-grid">
-            <div><small>FPS</small><b id="pause-memory-fps">--</b></div>
-            <div><small>TEMPO DE QUADRO</small><b id="pause-memory-frame-time">--</b></div>
-            <div><small>GEOMETRIAS GPU</small><b id="pause-memory-geometries">--</b></div>
-            <div><small>TEXTURAS GPU</small><b id="pause-memory-textures">--</b></div>
-            <div><small>OBJETOS / MALHAS</small><b id="pause-memory-objects">--</b></div>
-            <div><small>TILES ATIVOS / LIMITE</small><b id="pause-memory-tiles">--</b></div>
-            <div><small>DEM EM CACHE / LIMITE</small><b id="pause-memory-dem">--</b></div>
-            <div><small>HEAP JAVASCRIPT</small><b id="pause-memory-heap">Não disponível</b></div>
-          </div>
-          <p id="pause-memory-profile">Perfil gráfico · nível adaptativo</p>
-          <small id="pause-memory-queues">As filas serão exibidas quando o mundo estiver carregado.</small>
-          <p class="pause-memory-note">A gestão é automática durante a gameplay. Recursos ainda usados pela nave, pelo personagem ou pela região ativa não são descartados para liberar memória.</p>
-          <button id="pause-memory-back-btn" class="secondary" type="button">VOLTAR</button>
-        </section>
-      </div>
-
+        <footer class="pause-taskbar">
+          <span><i></i> STAR FRONTIER</span>
+          <span>AURORA OS <small>PAUSE MANAGEMENT</small></span>
+        </footer>
+      </section>
     </div>
-
 
     <!-- Editor único com perfis independentes para personagem e piloto -->
     <div id="character-hud-editor" class="character-hud-editor hidden" aria-hidden="true">
