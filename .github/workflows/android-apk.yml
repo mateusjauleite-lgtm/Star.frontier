@@ -153,6 +153,8 @@ jobs:
 
       - name: Compile C++ core Runtime to WebAssembly
         run: npm run build:runtime:wasm --if-present
+      - name: Compile Alexia positronic movement kernel to WebAssembly
+        run: npm run build:positronic:wasm
 
       - name: Run project tests
         run: npm test --if-present
