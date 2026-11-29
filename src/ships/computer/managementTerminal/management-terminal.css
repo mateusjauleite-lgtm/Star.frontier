@@ -120,3 +120,60 @@
 .management-ai-chat-form button{min-width:74px;padding:0 12px;border:1px solid rgba(77,213,177,.38);background:rgba(23,103,87,.3);color:#a7f4d7;font-size:8px;letter-spacing:.08em}
 .management-ai-feedback{color:#78a9b9;font-size:7px;letter-spacing:.08em;min-height:10px}
 @media(max-width:520px){.management-ai-panel{padding:9px}.management-ai-chat-history{max-height:230px}.management-ai-chat-form button{min-width:64px;padding:0 8px}}
+
+/* AURORA OS: shell integral, navegação e conteúdo com rolagem independentes. */
+.management-os{inset:0!important;border:0;border-radius:0;box-shadow:none}
+.management-os-body{flex:1;min-height:0;overflow:hidden}
+.management-sidebar{min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.management-desktop{min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.management-workspace{display:block;min-height:0;flex:1}
+.management-overview-window,.management-active-window{width:100%;min-width:0}
+.management-overview-window[hidden],.management-active-window[hidden]{display:none!important}
+.management-active-window{display:flex;min-height:100%;flex-direction:column}
+.management-active-content{flex:1;min-height:0}
+.management-telemetry-grid{max-height:none;min-height:0;flex:1;overflow-y:auto;overscroll-behavior:contain}
+.management-desktop-shortcuts{display:none!important}
+.management-ai-panel{display:flex;min-height:0;flex:1;flex-direction:column;gap:12px}
+.management-ai-chat-history{flex:1;min-height:140px;max-height:none;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.management-ai-chat-form{flex:0 0 auto;position:sticky;bottom:0;padding-top:5px;background:linear-gradient(180deg,rgba(7,18,31,0),#07121f 24%)}
+.management-ai-chat-form input{min-height:44px;font-size:16px}
+.management-ai-chat-form button{min-height:44px}
+@media(max-width:760px){
+ .management-os{inset:0!important}
+ .management-sidebar{width:166px;flex:0 0 166px;padding:11px 7px}
+ .management-sidebar-heading{display:block;padding:0 6px 8px}
+ .management-app-link{justify-content:flex-start;min-height:49px;gap:7px;padding:6px}
+ .management-app-link>span:last-child{display:flex;min-width:0;gap:3px;font-size:9px;line-height:1.25}
+ .management-app-link small{font-size:6px;letter-spacing:.06em}
+ .management-app-icon{width:27px;height:27px;flex:0 0 27px;font-size:14px}
+ .management-sidebar-bottom{display:flex;gap:9px;padding:10px 3px 2px}
+ .management-ship-card b{font-size:8px}
+ .management-link-state{font-size:6px}
+ .management-desktop{padding:12px;gap:10px}
+ .management-desktop-heading h2{font-size:18px}
+ .management-active-content{padding:11px}
+ .management-telemetry-grid{grid-template-columns:1fr}
+}
+@media(max-width:420px){
+ .management-sidebar{width:137px;flex-basis:137px;padding:9px 5px}
+ .management-app-link{min-height:47px;gap:5px;padding:5px 4px}
+ .management-app-link>span:last-child{font-size:8px}
+ .management-app-link small{font-size:5px}
+ .management-app-icon{width:23px;height:23px;flex-basis:23px;font-size:12px}
+ .management-ship-card{gap:5px}
+ .management-ship-avatar{width:27px;height:27px}
+ .management-ship-card b{font-size:7px}
+ .management-ship-card small{font-size:5px}
+ .management-link-state{font-size:5px}
+ .management-desktop{padding:9px}
+ .management-desktop-heading h2{font-size:16px}
+ .management-session-chip{font-size:6px;padding:6px}
+ .management-ai-panel{gap:8px}
+ .management-ai-chat-history{min-height:120px}
+}
+@media(orientation:landscape) and (max-height:520px){
+ .management-sidebar{padding-top:6px;padding-bottom:6px}
+ .management-app-link{min-height:38px}
+ .management-os-topbar{height:42px;flex-basis:42px}
+ .management-taskbar{height:32px;flex-basis:32px}
+}
