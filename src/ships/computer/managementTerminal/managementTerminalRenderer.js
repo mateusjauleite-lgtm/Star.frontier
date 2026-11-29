@@ -2,6 +2,7 @@ import template from './management-terminal.html?raw';
 import './management-terminal.css';
 
 const MODULE_LABELS = Object.freeze({
+  overview: 'Visão geral',
   navigation: 'Navegação',
   tactical: 'Sensores e tático',
   weapons: 'Arsenal',
@@ -41,7 +42,7 @@ function collectTelemetry(value, prefix = '', rows = []) {
 export function createShipManagementTerminalRenderer({ root, html = template } = {}) {
   if (!root || typeof root.append !== 'function') throw new TypeError('O elemento raiz do HUD de gerenciamento não foi encontrado.');
   let layer = null;
-  let selectedModule = 'navigation';
+  let selectedModule = 'overview';
   let openHandler = null;
   let closeHandler = null;
   let selectHandler = null;
@@ -267,6 +268,7 @@ export function createShipManagementTerminalRenderer({ root, html = template } =
       panel.append(header, controls, history, form, feedback);
       output.append(panel);
       history.scrollTop = history.scrollHeight;
+      return;
     }
     for (const [label, value] of rows) {
       const card = document.createElement('article');
@@ -336,8 +338,22 @@ export function createShipManagementTerminalRenderer({ root, html = template } =
         systemList.append(empty);
       }
     }
-    const module = modules.find(item => item.id === (selectedModuleId || selectedModule));
-    const title = module?.label || MODULE_LABELS[selectedModule] || 'Sistema da nave';
+    const activeModuleId = selectedModuleId || selectedModule;
+    const isOverview = activeModuleId === 'overview';
+    const overviewPanel = layer.querySelector('[data-management-overview]');
+    const activePanel = layer.querySelector('[data-management-active]');
+    if (overviewPanel) overviewPanel.hidden = !isOverview;
+    if (activePanel) activePanel.hidden = isOverview;
+    const module = modules.find(item => item.id === activeModuleId);
+    const title = module?.label || MODULE_LABELS[activeModuleId] || 'Sistema da nave';
+    const pageTitle = layer.querySelector('[data-management-page-title]');
+    const pageDescription = layer.querySelector('[data-management-page-description]');
+    if (pageTitle) pageTitle.textContent = isOverview ? 'Visão geral da nave' : title;
+    if (pageDescription) pageDescription.textContent = isOverview
+      ? 'Estado de conexão, telemetria e informações da Aurora-7.'
+      : moduleData?.available
+        ? 'Telemetria atual recebida do sistema de bordo.'
+        : moduleData?.message || module?.scope || 'Aplicativo preparado para integração com o computador central.';
     const titleNode = layer.querySelector('[data-management-detail-title]');
     const headingNode = layer.querySelector('[data-management-detail-heading]');
     const description = layer.querySelector('[data-management-detail-description]');
