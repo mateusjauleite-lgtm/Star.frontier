@@ -42,6 +42,30 @@ EMSCRIPTEN_KEEPALIVE double positronic_movement_delta_z(double axis_x, double ax
   return magnitude <= 1e-12 ? 0.0 : -axis_y * speed * delta_seconds / std::fmax(1.0, magnitude);
 }
 
+EMSCRIPTEN_KEEPALIVE double positronic_distance_squared(
+  double ax, double ay, double az,
+  double bx, double by, double bz
+) {
+  if (!std::isfinite(ax) || !std::isfinite(ay) || !std::isfinite(az) ||
+      !std::isfinite(bx) || !std::isfinite(by) || !std::isfinite(bz)) {
+    return -1.0;
+  }
+  const double dx = ax - bx;
+  const double dy = ay - by;
+  const double dz = az - bz;
+  return dx * dx + dy * dy + dz * dz;
+}
+
+EMSCRIPTEN_KEEPALIVE int positronic_within_radius(
+  double ax, double ay, double az,
+  double bx, double by, double bz,
+  double radius
+) {
+  if (!std::isfinite(radius) || radius < 0.0) return 0;
+  const double distance2 = positronic_distance_squared(ax, ay, az, bx, by, bz);
+  return distance2 >= 0.0 && distance2 <= radius * radius ? 1 : 0;
+}
+
 EMSCRIPTEN_KEEPALIVE void alexia_memory_index_reset() {
   alexia_memory_index.clear();
 }
