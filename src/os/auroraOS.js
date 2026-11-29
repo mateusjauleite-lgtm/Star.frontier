@@ -3,7 +3,7 @@ import { audioManager } from '../systems/audioManager.js';
 import { state } from '../core/state.js';
 import { saveState } from '../core/storage.js';
 import { createShipyardApp } from '../ships/ownership/shipyardApp.js';
-import { characterManager } from '../character/characterManagerService.js';
+import { getCharacterManager } from '../character/characterManagerService.js';
 
 const STYLE_ID = 'aurora-os-styles';
 const VIEW_ID = 'aurora-os-view';
@@ -66,9 +66,10 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
 
   function renderCharacters() {
     if (!view) return;
-    const profiles = characterManager.list();
-    const activeId = characterManager.getActiveId();
-    const active = characterManager.getActive();
+    const rosterManager = getCharacterManager();
+    const profiles = rosterManager.list();
+    const activeId = rosterManager.getActiveId();
+    const active = rosterManager.getActive();
     view.innerHTML = `
       <header class="aurora-page-heading">
         <div>
@@ -120,7 +121,7 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
       const input = view.querySelector('#aurora-character-name');
       const name = input?.value?.trim();
       if (!name) return;
-      const result = characterManager.create({ name, kind: 'player', data: {} });
+      const result = rosterManager.create({ name, kind: 'player', data: {} });
       if (!result.accepted) {
         const feedback = view.querySelector('.aurora-character-feedback');
         if (feedback) feedback.textContent = 'Não foi possível criar o perfil. Verifique o nome e tente novamente.';
@@ -133,7 +134,7 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
 
     view.querySelectorAll('[data-character-select]').forEach(button => {
       button.addEventListener('click', () => {
-        const result = characterManager.select(button.dataset.characterSelect);
+        const result = rosterManager.select(button.dataset.characterSelect);
         if (result.accepted) renderCharacters();
       });
     });
@@ -659,7 +660,7 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
 
   showHome();
   void manager.initialize();
-  return { showHome, showAudio, showCharacters, openLegacyApp, characterManager, destroy };
+  return { showHome, showAudio, showCharacters, openLegacyApp, getCharacterManager, destroy };
 }
 
 function buildNavigation(documentRef, nav) {
