@@ -3,6 +3,7 @@ import { audioManager } from '../systems/audioManager.js';
 import { state } from '../core/state.js';
 import { saveState } from '../core/storage.js';
 import { createShipyardApp } from '../ships/ownership/shipyardApp.js';
+import { characterManager } from '../character/characterManagerService.js';
 
 const STYLE_ID = 'aurora-os-styles';
 const VIEW_ID = 'aurora-os-view';
@@ -50,6 +51,92 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
     menu.classList.remove('aurora-legacy-app');
     renderHome();
     updateNavigationState();
+  }
+
+
+  function showCharacters() {
+    stopMeterAnimation();
+    shipyard?.hide();
+    currentView = 'characters';
+    menu.classList.add('aurora-os-active');
+    menu.classList.remove('aurora-legacy-app');
+    renderCharacters();
+    updateNavigationState();
+  }
+
+  function renderCharacters() {
+    if (!view) return;
+    const profiles = characterManager.list();
+    const activeId = characterManager.getActiveId();
+    const active = characterManager.getActive();
+    view.innerHTML = `
+      <header class="aurora-page-heading">
+        <div>
+          <span class="aurora-eyebrow">AURORA OS // IDENTIDADE E SESSÕES</span>
+          <h1>Personagens</h1>
+          <p>Perfis independentes para personagens jogáveis e tripulantes.</p>
+        </div>
+        <button class="aurora-back-button" type="button" data-aurora-view="home">← INÍCIO</button>
+      </header>
+      <section class="aurora-character-active">
+        <span class="aurora-eyebrow">PERFIL SELECIONADO</span>
+        <b>${escapeHtml(active?.name || 'Nenhum personagem')}</b>
+        <small>${active?.kind === 'companion' ? 'TRIPULANTE / NÚCLEO DE IA' : 'PERSONAGEM JOGÁVEL'}</small>
+      </section>
+      <section class="aurora-character-create">
+        <form data-character-create-form>
+          <label for="aurora-character-name">NOVO PERSONAGEM</label>
+          <div class="aurora-character-create-row">
+            <input id="aurora-character-name" name="characterName" maxlength="32" required placeholder="Nome do personagem">
+            <button class="aurora-action-button" type="submit">CRIAR PERFIL</button>
+          </div>
+          <small>O novo perfil terá identidade e dados persistentes próprios.</small>
+        </form>
+      </section>
+      <section class="aurora-character-list" aria-label="Personagens cadastrados">
+        ${profiles.map(profile => {
+          const selected = profile.id === activeId;
+          const companion = profile.kind === 'companion';
+          return `
+            <article class="aurora-character-card${selected ? ' is-selected' : ''}">
+              <div class="aurora-character-avatar">${companion ? '✦' : '◉'}</div>
+              <div class="aurora-character-info">
+                <span>${companion ? 'TRIPULANTE / IA' : 'PERSONAGEM JOGÁVEL'}</span>
+                <b>${escapeHtml(profile.name)}</b>
+                <small>${escapeHtml(profile.id)}</small>
+              </div>
+              <button type="button" class="aurora-action-button${selected ? ' secondary' : ''}" data-character-select="${escapeHtml(profile.id)}" ${selected ? 'disabled' : ''}>
+                ${selected ? 'SELECIONADO' : 'SELECIONAR'}
+              </button>
+            </article>`;
+        }).join('')}
+      </section>
+      <p class="aurora-footnote">A seleção e a identidade já são salvas individualmente. A migração do modelo 3D, câmera, HUD, controles e núcleo positrônico para sessões independentes será concluída na próxima etapa do Runtime.</p>
+      <p class="aurora-character-feedback" role="status" aria-live="polite"></p>
+    `;
+
+    view.querySelector('[data-character-create-form]')?.addEventListener('submit', event => {
+      event.preventDefault();
+      const input = view.querySelector('#aurora-character-name');
+      const name = input?.value?.trim();
+      if (!name) return;
+      const result = characterManager.create({ name, kind: 'player', data: {} });
+      if (!result.accepted) {
+        const feedback = view.querySelector('.aurora-character-feedback');
+        if (feedback) feedback.textContent = 'Não foi possível criar o perfil. Verifique o nome e tente novamente.';
+        return;
+      }
+      renderCharacters();
+      const feedback = view.querySelector('.aurora-character-feedback');
+      if (feedback) feedback.textContent = 'Perfil criado e salvo.';
+    });
+
+    view.querySelectorAll('[data-character-select]').forEach(button => {
+      button.addEventListener('click', () => {
+        const result = characterManager.select(button.dataset.characterSelect);
+        if (result.accepted) renderCharacters();
+      });
+    });
   }
 
   function showAudio() {
@@ -287,6 +374,10 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
   }
 
   function openLegacyApp(id) {
+    if (id === 'character') {
+      showCharacters();
+      return;
+    }
     if (id === 'ships') {
       showShips();
       return;
@@ -307,7 +398,8 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
     });
     nav.querySelectorAll('[data-panel]').forEach(button => {
       const active = currentView === 'app:' + button.dataset.panel ||
-        (currentView === 'ships' && button.dataset.panel === 'ships');
+        (currentView === 'ships' && button.dataset.panel === 'ships') ||
+        (currentView === 'characters' && button.dataset.panel === 'character');
       button.classList.toggle('active', active);
     });
   }
@@ -352,6 +444,7 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
       button.addEventListener('click', () => {
         const app = button.dataset.auroraOpenApp;
         if (app === 'lighting') showLighting();
+        else if (app === 'character') showCharacters();
         else if (app === 'ships') showShips();
         else openLegacyApp(app);
       });
@@ -469,6 +562,11 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
   function handleLegacyClick(event) {
     const target = event.target.closest?.('[data-panel]');
     if (!target) return;
+    if (target.dataset.panel === 'character') {
+      event.preventDefault();
+      showCharacters();
+      return;
+    }
     if (target.dataset.panel === 'ships') {
       event.preventDefault();
       showShips();
@@ -561,7 +659,7 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
 
   showHome();
   void manager.initialize();
-  return { showHome, showAudio, openLegacyApp, destroy };
+  return { showHome, showAudio, showCharacters, openLegacyApp, characterManager, destroy };
 }
 
 function buildNavigation(documentRef, nav) {
@@ -715,6 +813,24 @@ function injectStyles(documentRef) {
     #menu-screen .aurora-lighting-header { flex-wrap:wrap; }
     #menu-screen .aurora-lighting-header .aurora-action-row { display:flex; flex-wrap:wrap; gap:8px; }
     #menu-screen .aurora-lighting-card .aurora-slider-row input { width:100%; }
+
+    #menu-screen .aurora-character-active, #menu-screen .aurora-character-create, #menu-screen .aurora-character-card { min-width:0; padding:15px; border:1px solid rgba(93,177,216,.2); border-radius:13px; background:linear-gradient(145deg,rgba(12,39,62,.85),rgba(6,21,37,.92)); }
+    #menu-screen .aurora-character-active { display:flex; flex-direction:column; gap:6px; margin-bottom:12px; }
+    #menu-screen .aurora-character-active b { color:#eaf7ff; font-size:22px; }
+    #menu-screen .aurora-character-active small, #menu-screen .aurora-character-info span { color:#76cfe9; font-size:9px; font-weight:800; letter-spacing:1px; }
+    #menu-screen .aurora-character-create { margin-bottom:12px; }
+    #menu-screen .aurora-character-create label { display:block; margin-bottom:7px; color:#b8d3e5; font-size:9px; font-weight:800; letter-spacing:.8px; }
+    #menu-screen .aurora-character-create-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; }
+    #menu-screen .aurora-character-create input { min-width:0; min-height:42px; padding:9px 11px; border:1px solid rgba(93,177,216,.3); border-radius:8px; background:rgba(2,12,23,.8); color:#eaf7ff; }
+    #menu-screen .aurora-character-create small { display:block; margin-top:8px; color:#829db2; font-size:9px; }
+    #menu-screen .aurora-character-list { display:flex; flex-direction:column; gap:9px; }
+    #menu-screen .aurora-character-card { display:flex; align-items:center; gap:12px; }
+    #menu-screen .aurora-character-card.is-selected { border-color:rgba(110,231,255,.7); box-shadow:inset 3px 0 #6ee7ff; }
+    #menu-screen .aurora-character-avatar { display:grid; place-items:center; flex:0 0 42px; height:42px; border:1px solid rgba(101,207,245,.28); border-radius:11px; color:#6ee7ff; font-size:22px; }
+    #menu-screen .aurora-character-info { display:flex; flex:1; flex-direction:column; gap:4px; min-width:0; }
+    #menu-screen .aurora-character-info b { color:#eaf7ff; font-size:14px; }
+    #menu-screen .aurora-character-info small { overflow-wrap:anywhere; color:#829db2; font-size:9px; }
+    #menu-screen .aurora-character-feedback { min-height:16px; color:#83dcb9; font-size:10px; }
     #menu-screen .shipyard-layout { display:grid; grid-template-columns:minmax(220px,.82fr) minmax(0,1.55fr); gap:14px; align-items:start; }
     #menu-screen .shipyard-fleet, #menu-screen .shipyard-detail-card, #menu-screen .shipyard-preview-wrap, #menu-screen .shipyard-create-card { min-width:0; padding:14px; border:1px solid rgba(93,177,216,.2); border-radius:13px; background:linear-gradient(145deg,rgba(12,39,62,.85),rgba(6,21,37,.92)); }
     #menu-screen .shipyard-section-heading, #menu-screen .shipyard-preview-top { display:flex; align-items:center; justify-content:space-between; gap:10px; }
@@ -749,6 +865,9 @@ function injectStyles(documentRef) {
     #menu-screen .shipyard-locked-note p { margin:7px 0 0; color:#b6c4cf; font-size:10px; line-height:1.5; }
     @media (max-width:760px) {
       #menu-screen .shipyard-layout { grid-template-columns:1fr; }
+      #menu-screen .aurora-character-card { align-items:flex-start; flex-wrap:wrap; }
+      #menu-screen .aurora-character-card .aurora-action-button { margin-left:54px; }
+      #menu-screen .aurora-character-create-row { grid-template-columns:1fr; }
       #menu-screen .shipyard-fleet-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
       #menu-screen #shipyard-preview-canvas { height:250px; }
     }
