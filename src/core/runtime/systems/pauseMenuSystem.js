@@ -52,21 +52,29 @@ export function createPauseMenuRuntimeSystem({
     return snapshot;
   };
 
+  const setActiveNavigation = activeId => {
+    document.querySelectorAll('#pause-menu-actions .pause-nav-link').forEach(button => {
+      const selected = button.id === activeId;
+      button.classList.toggle('is-selected', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    });
+  };
   const resetPauseView = () => {
-    document.getElementById('pause-menu-actions')?.classList.remove('hidden');
+    document.getElementById('pause-overview-panel')?.classList.remove('hidden');
     document.getElementById('pause-settings-panel')?.classList.add('hidden');
     document.getElementById('pause-memory-panel')?.classList.add('hidden');
+    setActiveNavigation('pause-overview-btn');
   };
   const openMemory = () => {
-    resetPauseView();
-    document.getElementById('pause-menu-actions')?.classList.add('hidden');
+    document.getElementById('pause-overview-panel')?.classList.add('hidden');
+    document.getElementById('pause-settings-panel')?.classList.add('hidden');
     document.getElementById('pause-memory-panel')?.classList.remove('hidden');
+    setActiveNavigation('pause-memory-btn');
     renderMemoryPanel();
     return true;
   };
   const closeMemory = () => {
-    document.getElementById('pause-memory-panel')?.classList.add('hidden');
-    document.getElementById('pause-menu-actions')?.classList.remove('hidden');
+    resetPauseView();
     return true;
   };
   const open = () => {
@@ -95,6 +103,7 @@ export function createPauseMenuRuntimeSystem({
       if (bindings.length) return;
       bind('character-menu-btn', open);
       bind('game-menu-btn', open);
+      bind('pause-overview-btn', resetPauseView);
       bind('resume-btn', resume);
       bind('pause-memory-btn', openMemory);
       bind('pause-memory-back-btn', closeMemory);
