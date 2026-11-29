@@ -1,5 +1,6 @@
 #include <cmath>
 #include <cstdint>
+#include <cstddef>
 #include <unordered_set>
 #include <emscripten/emscripten.h>
 
@@ -26,7 +27,7 @@ struct MemoryIndexHash {
 };
 
 static std::unordered_set<MemoryIndexKey, MemoryIndexHash> alexia_memory_index;
-static constexpr size_t ALEXIA_MEMORY_INDEX_LIMIT = 250000;
+static constexpr size_t ALEXIA_MEMORY_INDEX_LIMIT = 180000;
 
 extern "C" {
 EMSCRIPTEN_KEEPALIVE double positronic_movement_delta_x(double axis_x, double axis_y, double speed, double delta_seconds) {
