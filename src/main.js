@@ -1505,6 +1505,17 @@ async function init3D() {
     characterPhysics
   } = world);
 
+  alexiaEquipment = createCharacterEquipmentSystem(createAlexiaInventoryStateAdapter(), {
+    applyVisual(slot, itemId) {
+      alexiaCharacter?.setEquipment(slot, itemId);
+    },
+    onChange() {
+      save();
+      if (activeInventoryOwner === 'alexia' && !$('inventory-modal')?.classList.contains('hidden')) renderInventory();
+    }
+  });
+  alexiaEquipment.initialize();
+
   applyGraphicsSettings();
   planetaryTransportCore = world.planetaryTransportCore;
 
@@ -3376,6 +3387,38 @@ window.addEventListener('keydown', event => {
 $('elevator-up-btn')?.addEventListener('click', () => moveElevator(-1));
 $('elevator-down-btn')?.addEventListener('click', () => moveElevator(1));
 
+let alexiaEquipment = null;
+let activeInventoryOwner = 'player';
+
+function createAlexiaInventoryStateAdapter() {
+  return {
+    get inventory() { return state.alexiaInventory; },
+    set inventory(value) { state.alexiaInventory = value; },
+    get dilithiumInventoryVersion() { return state.alexiaDilithiumInventoryVersion; },
+    set dilithiumInventoryVersion(value) { state.alexiaDilithiumInventoryVersion = value; },
+    get rawDilithiumOre() { return state.alexiaRawDilithiumOre; },
+    set rawDilithiumOre(value) { state.alexiaRawDilithiumOre = value; }
+  };
+}
+
+function getActiveCharacterEquipment() {
+  return activeInventoryOwner === 'alexia' ? alexiaEquipment : characterEquipment;
+}
+
+function setActiveInventoryOwner(owner) {
+  activeInventoryOwner = owner === 'alexia' && alexiaEquipment ? 'alexia' : 'player';
+  document.querySelectorAll('[data-inventory-owner]').forEach(button => {
+    const selected = button.dataset.inventoryOwner === activeInventoryOwner;
+    button.classList.toggle('active', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  });
+  const kicker = document.querySelector('.inventory-kicker');
+  if (kicker) kicker.textContent = activeInventoryOwner === 'alexia' ? 'SISTEMA POSITRÔNICO · ALEXIA' : 'SISTEMA DO EXPLORADOR';
+  const clothingHeading = document.querySelector('#inventory-clothing-view .inventory-section-heading span');
+  if (clothingHeading) clothingHeading.textContent = activeInventoryOwner === 'alexia' ? 'EQUIPAMENTO DA ALEXIA' : 'EQUIPAMENTO DO EXPLORADOR';
+  renderInventory();
+}
+
 function closeInventory() {
   const modal = $('inventory-modal');
   modal?.classList.add('hidden');
@@ -3417,7 +3460,7 @@ function renderClothing() {
   for (const [slot] of Object.entries(labels)) {
     const button = document.querySelector(`[data-slot="${slot}"]`);
     if (!button) continue;
-    const item = characterEquipment.equippedItem(slot);
+    const item = getActiveCharacterEquipment().equippedItem(slot);
     const name = button.querySelector('b');
     const status = button.querySelector('small');
     if (name) name.textContent = item?.name || 'Vazio';
@@ -3432,11 +3475,12 @@ function renderInventory() {
   renderClothing();
   const grid = $('inventory-grid');
   if (!grid) return;
-  const snapshot = characterEquipment.snapshot();
+  const activeEquipment = getActiveCharacterEquipment();
+  const snapshot = activeEquipment.snapshot();
   const items = snapshot.items || [];
   const overflowItems = snapshot.overflowItems || [];
   const capacity = snapshot.capacity || 12;
-  const backpack = characterEquipment.equippedItem('back');
+  const backpack = activeEquipment.equippedItem('back');
   const usedWeight = snapshot.usedWeight || 0;
   const maxWeight = snapshot.maxWeight ?? 60;
 
@@ -3479,7 +3523,7 @@ function renderInventory() {
     }).join('');
   }
 
-  const equipment = state.inventory?.equipment || {};
+  const equipment = (activeInventoryOwner === 'alexia' ? state.alexiaInventory : state.inventory)?.equipment || {};
   ['weapon', 'tool', 'machine'].forEach(slot => {
     const el = $('quick-' + slot);
     if (el) {
@@ -3490,6 +3534,9 @@ function renderInventory() {
     }
   });
 }
+document.querySelectorAll('[data-inventory-owner]').forEach(button => {
+  button.addEventListener('click', () => setActiveInventoryOwner(button.dataset.inventoryOwner));
+});
 $('inventory-open-btn')?.addEventListener('click', () => {
   renderInventory();
   openInventory();
@@ -3505,7 +3552,7 @@ $('inventory-modal')?.addEventListener('click', event => {
 $('inventory-clothing-view')?.addEventListener('click', event => {
   const button = event.target.closest('button[data-slot]');
   if (!button || !event.currentTarget.contains(button)) return;
-  const result = characterEquipment.toggleSlot(button.dataset.slot);
+  const result = getActiveCharacterEquipment().toggleSlot(button.dataset.slot);
   if (!result.ok) toast(result.reason);
   else {
     save();
@@ -3514,15 +3561,15 @@ $('inventory-clothing-view')?.addEventListener('click', event => {
 });
 $('inventory-grid')?.addEventListener('click', event => {
   const target = event.target.closest('[data-item-instance]'); if (!target) return;
-  const item = characterEquipment.snapshot().items.find(entry => entry.instanceId === target.dataset.itemInstance);
+  const item = getActiveCharacterEquipment().snapshot().items.find(entry => entry.instanceId === target.dataset.itemInstance);
   if (item?.definitionId === DILITHIUM_ORE_ITEM_ID) {
     if (!dilithiumRefinerySystem.canReceiveRawOre(item.quantity).accepted) { toast('Compartimento de minério bruto cheio.'); return; }
-    const removed = characterEquipment.removeInstance(item.instanceId); if (!removed.ok) { toast(removed.reason); return; }
+    const removed = getActiveCharacterEquipment().removeInstance(item.instanceId); if (!removed.ok) { toast(removed.reason); return; }
     const received = dilithiumRefinerySystem.receiveRawOre(removed.item.quantity);
-    if (!received.accepted) { characterEquipment.restoreInstance(removed.item); toast('Transferência cancelada: a Refinaria não aceitou o minério.'); return; }
+    if (!received.accepted) { getActiveCharacterEquipment().restoreInstance(removed.item); toast('Transferência cancelada: a Refinaria não aceitou o minério.'); return; }
     document.querySelector('[data-refinery-receiving-slot]')?.classList.remove('is-receiving'); const receiveHint = document.querySelector('[data-refinery-receive-hint]'); if (receiveHint) receiveHint.textContent = 'MINÉRIO RECEBIDO E ARMAZENADO'; save(); refineryTerminal?.refresh(); renderInventory(); toast('Minério de dilítio transferido para a Refinaria.'); return;
   }
-  const result = characterEquipment.equip(target.dataset.itemInstance); pendingInventoryEquipId = null;
+  const result = getActiveCharacterEquipment().equip(target.dataset.itemInstance); pendingInventoryEquipId = null;
   if (!result.ok) toast(result.reason); else { save(); toast(result.item.name + ' equipado no personagem.'); }
   renderInventory();
 });
@@ -3530,13 +3577,13 @@ $('inventory-overflow-grid')?.addEventListener('click', event => {
   const target = event.target.closest('[data-overflow-instance-id]');
   if (!target) return;
   const instanceId = target.dataset.overflowInstanceId;
-  const item = characterEquipment.snapshot().overflowItems.find(entry => entry.instanceId === instanceId);
+  const item = getActiveCharacterEquipment().snapshot().overflowItems.find(entry => entry.instanceId === instanceId);
   if (!item) return;
   if (item.definitionId === DILITHIUM_ORE_ITEM_ID) {
     if (!dilithiumRefinerySystem.canReceiveRawOre(item.quantity).accepted) { toast('Compartimento de minério bruto cheio.'); return; }
-    const removed = characterEquipment.removeInstance(instanceId); if (!removed.ok) { toast(removed.reason); return; }
+    const removed = getActiveCharacterEquipment().removeInstance(instanceId); if (!removed.ok) { toast(removed.reason); return; }
     const received = dilithiumRefinerySystem.receiveRawOre(removed.item.quantity);
-    if (!received.accepted) { characterEquipment.restoreInstance(removed.item); toast('Transferência cancelada.'); return; }
+    if (!received.accepted) { getActiveCharacterEquipment().restoreInstance(removed.item); toast('Transferência cancelada.'); return; }
     document.querySelector('[data-refinery-receiving-slot]')?.classList.remove('is-receiving'); const receiveHint = document.querySelector('[data-refinery-receive-hint]'); if (receiveHint) receiveHint.textContent = 'MINÉRIO RECEBIDO E ARMAZENADO'; save(); refineryTerminal?.refresh(); renderInventory(); toast('Minério de dilítio transferido para a Refinaria.'); return;
   }
   const equipable = ['head', 'torso', 'hands', 'legs', 'feet', 'back', 'weapon'].includes(item.slot);
@@ -3546,7 +3593,7 @@ $('inventory-overflow-grid')?.addEventListener('click', event => {
       renderInventory();
       return;
     }
-    const result = characterEquipment.equip(instanceId);
+    const result = getActiveCharacterEquipment().equip(instanceId);
     pendingInventoryEquipId = null;
     if (!result.ok) toast(result.reason);
     else { save(); toast(result.item.name + ' equipado no personagem.'); }
@@ -3554,7 +3601,7 @@ $('inventory-overflow-grid')?.addEventListener('click', event => {
     return;
   }
   pendingInventoryEquipId = null;
-  const result = characterEquipment.moveOverflowToInventory(instanceId);
+  const result = getActiveCharacterEquipment().moveOverflowToInventory(instanceId);
   if (!result.ok) toast('Ainda não há espaço ou peso disponível na mochila.');
   else { save(); toast('Item restaurado para a mochila.'); }
   renderInventory();
