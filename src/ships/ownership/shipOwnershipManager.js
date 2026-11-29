@@ -125,7 +125,7 @@ export function createShipOwnershipManager({
     return { ok: true, ship: clone(ship) };
   }
 
-  function createShip({ name, classId = 'scout', seed = 1 } = {}) {
+  function createShip({ name, classId = 'scout', seed = 1, select = true } = {}) {
     const fleet = getFleet();
     const safeClass = SHIP_CLASSES.has(classId) ? classId : 'scout';
     const nextNumber = fleet.ships.reduce((max, ship) => {
@@ -147,7 +147,7 @@ export function createShipOwnershipManager({
       status: 'operational'
     };
     fleet.ships.push(ship);
-    fleet.selectedShipId = ship.id;
+    if (select) fleet.selectedShipId = ship.id;
     commit();
     return { ok: true, ship: clone(ship) };
   }
