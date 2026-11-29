@@ -219,10 +219,6 @@ export function createShipyardApp({ container, state, persist = () => {}, onConf
     container.querySelector('[data-shipyard-confirm]')?.addEventListener('click', () => {
       const result = ownership.selectShip(pendingShipId);
       if (!result.ok) return;
-      state.selectedShipId = result.ship.id;
-      state.shipOwnerId = result.ship.ownerId;
-      state.ship = result.ship.name;
-      persist();
       container.dispatchEvent(new CustomEvent('starfrontier:ship-selection-confirmed', {
         bubbles: true,
         detail: { shipId: result.ship.id, ownerId: result.ship.ownerId, ship: result.ship }
