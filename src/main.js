@@ -378,7 +378,7 @@ function updateCharacterHUD() {
   const planetaryProfile = earthSystem?.getPlanetaryProfile?.();
   characterHUD.update({
     ...characterCore.snapshot(),
-    name: state.user || state.character || 'EXPLORADOR',
+    name: globalThis.__starFrontierActiveCharacterProfile?.name || state.character || state.user || 'EXPLORADOR',
     environment: planetaryProfile ? {
       label: `${planetaryProfile.displayName} • R MÉDIO ${Math.round(planetaryProfile.physical.meanRadiusKm).toLocaleString('pt-BR')} KM`
     } : null
