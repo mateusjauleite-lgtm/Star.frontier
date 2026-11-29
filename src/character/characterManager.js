@@ -159,7 +159,10 @@ export function createCharacterManager({
     activeId = registry.has(snapshot.activeCharacterId)
       ? snapshot.activeCharacterId
       : registry.keys().next().value;
-    onRosterChange(snapshot());
+    onRosterChange({
+      activeCharacterId: activeId,
+      profiles: [...registry.values()].map(profile => clone(profile))
+    });
     return true;
   }
 
