@@ -377,7 +377,7 @@ load();
 state.settings ||= {};
 state.settings.quality = normalizeGraphicsQuality(state.settings.quality);
 state.settings.simulationTimeScale ??= 1;
-state.ship = 'Nave exploradora';
+// A nave selecionada é restaurada pelo registro de frota do personagem.
 
 /* UTILITÁRIOS */
 
