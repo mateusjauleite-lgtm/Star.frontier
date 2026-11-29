@@ -1560,6 +1560,7 @@ async function init3D() {
   alexiaInteractionMenu?.dispose?.();
   alexiaInteractionMenu = alexiaCharacter ? createCharacterInteractionMenu({
     root: document.body, camera, actor: alexiaCharacter.group,
+    isConnected: () => Boolean(alexiaCrewController),
     onConfirm: action => {
       if (action === 'power-on') {
         const result = alexiaCrewController?.powerOn?.();
