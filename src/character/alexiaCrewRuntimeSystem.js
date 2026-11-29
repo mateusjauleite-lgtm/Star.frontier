@@ -86,6 +86,7 @@ export function createAlexiaCrewRuntimeSystem({
       }
 
       actor.initialize();
+      actor.physics?.reset?.(actor.group.position.y);
       ai?.bindCrewController?.(crewController);
       context.alexiaCrew = crewController;
     },
