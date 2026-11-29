@@ -131,3 +131,16 @@ test('envio no chat preserva o renderer montado para não remover o campo focado
   assert.equal(h.calls.filter(([name]) => name === 'render').length, renderCountBeforeMessage + 1);
   h.controller.shutdown();
 });
+
+
+test('visão geral é uma seção exclusiva e pode ser selecionada novamente', () => {
+  const h = createHarness();
+  h.controller.initialize();
+  assert.equal(h.controller.getSnapshot().selectedModuleId, 'overview');
+  h.controller.setPresence(true, true);
+  h.controller.open('TRIPULANTE');
+  assert.equal(h.controller.selectModule('navigation'), true);
+  assert.equal(h.controller.selectModule('overview'), true);
+  assert.equal(h.controller.getSnapshot().selectedModuleId, 'overview');
+  h.controller.shutdown();
+});
