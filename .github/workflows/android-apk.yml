@@ -39,6 +39,7 @@ on:
       - feature/central-physical-scale-2026-11-22
       - feature/earth-scale-mineral-field-labels-2026-11-22
       - feature/aurora-propulsion-warp-nacelle-interiors
+      - feature/alexia-positronic-interaction-proximity
   pull_request:
     branches:
       - feature/alexia-chat-core
@@ -64,6 +65,7 @@ on:
       - feat/earth-global-gravity-rotation
       - feature/lunar-world-core-2026-11-23
       - feature/alexia-positronic-activation-diagnostics
+      - feature/alexia-positronic-memory-cpp
   workflow_dispatch:
 
 permissions:
