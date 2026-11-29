@@ -350,7 +350,7 @@ export async function createGameWorld({
     initialHeight: 8.91,
     audio: false
   });
-  alexiaCharacter.positronicKernel = positronicKernel;
+  alexiaCharacter.group.userData.positronicKernel = positronicKernel;
   alexiaCharacter.group.name = 'alexia-character-root';
   alexiaCharacter.group.position.set(2.35, 8.91, -18);
   alexiaCharacter.group.rotation.y = characterYaw + Math.PI / 2;
