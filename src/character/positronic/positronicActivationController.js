@@ -142,13 +142,6 @@ export function createPositronicActivationController({
       const diagnostic = report.checks.find(item => item.id === `branch:${branch.id}`);
       if (diagnostic && !diagnostic.ok) {
         branchStates.set(branch.id, 'fault');
-        activationFailures.push({
-          id: `branch:${branch.id}`,
-          status: 'fault',
-          ok: false,
-          reason: diagnostic.reason || 'diagnostic-failed',
-          required: branch.required
-        });
         continue;
       }
       const result = safeCall(adapter.activate);
