@@ -6,6 +6,7 @@ on:
       - main
       - feature/landing-autopilot-throttle-toggle
       - feature/lunar-world-core-2026-11-23
+      - feature/character-inventory-profiles
       - feature/planetary-transport-terrain-reference-cores
       - feature/dilithium-inventory-refinery-transfer
       - feature/deflector-core-runtime
@@ -42,6 +43,7 @@ on:
       - feature/alexia-embodied-awareness
   pull_request:
     branches:
+      - feature/character-inventory-profiles
       - feature/alexia-chat-core
       - feature/core-runtime-foundation
       - feature/refinery-core-energy-final-validation
