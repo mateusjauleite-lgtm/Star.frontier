@@ -3,19 +3,23 @@ import assert from 'node:assert/strict';
 import { createAlexiaCrewRuntimeSystem } from './alexiaCrewRuntimeSystem.js';
 
 function makeActor() {
-  const state = { movement: { x: 0, y: 0 } };
+  const state = {
+    movement: { x: 0, y: 0 },
+    initialized: false,
+    disposed: false
+  };
   const actor = {
     group: { position: { x: 0, y: 8.91, z: 0 }, rotation: { y: 0 } },
     core: {
       snapshot: () => ({ movement: { ...state.movement } }),
       setMovement: (x, y) => { state.movement = { x, y }; }
     },
-    initialized: false,
-    disposed: false,
-    initialize() { this.initialized = true; },
+    get initialized() { return state.initialized; },
+    get disposed() { return state.disposed; },
+    initialize() { state.initialized = true; },
     update() {},
     getSnapshot() { return { movement: { ...state.movement } }; },
-    dispose() { this.disposed = true; }
+    dispose() { state.disposed = true; }
   };
   return actor;
 }
@@ -77,4 +81,27 @@ test('desligamento libera o vínculo com a IA e o estado do ator', () => {
   assert.equal(boundController, null);
   assert.equal(actor.disposed, true);
   assert.equal('alexiaCrew' in context, false);
+});
+
+test('Runtime acessa o kernel positrônico pelo userData do grupo sem alterar o ator congelado', () => {
+  const actor = makeActor();
+  let kernelCalls = 0;
+  actor.group.userData = {
+    positronicKernel: {
+      movementDelta(x, y, speed, deltaSeconds) {
+        kernelCalls += 1;
+        return [x * speed * deltaSeconds, -y * speed * deltaSeconds];
+      }
+    }
+  };
+  actor.dispose = () => {};
+  Object.freeze(actor);
+  const runtime = createAlexiaCrewRuntimeSystem({ getActor: () => actor, moveSpeed: 2 });
+  const context = {};
+  runtime.initialize(context);
+  context.alexiaCrew.move({ direction: 'forward', durationSeconds: 1 });
+  runtime.update(0.5);
+  assert.equal(kernelCalls, 1);
+  assert.equal(actor.group.position.z, -1);
+  runtime.shutdown(context);
 });
