@@ -83,6 +83,24 @@ export function loadState() {
     if (!data) return false;
 
     Object.assign(state, data);
+    const storedProfiles = Array.isArray(data.characterProfiles) ? data.characterProfiles : [];
+    const validProfiles = storedProfiles.filter(profile =>
+      profile && typeof profile === 'object' && !Array.isArray(profile) &&
+      typeof profile.id === 'string' && profile.id.trim() &&
+      typeof profile.name === 'string' && profile.name.trim()
+    );
+    state.characterProfiles = validProfiles.length
+      ? validProfiles.map(profile => ({
+          ...profile,
+          kind: profile.kind === 'companion' ? 'companion' : 'player',
+          data: profile.data && typeof profile.data === 'object' && !Array.isArray(profile.data) ? profile.data : {}
+        }))
+      : [{ id: 'player-primary', kind: 'player', name: String(data.character || 'Explorador'), createdAt: null, updatedAt: null, data: {} }];
+    const requestedActiveId = String(data.activeCharacterId || '');
+    state.activeCharacterId = state.characterProfiles.some(profile => profile.id === requestedActiveId)
+      ? requestedActiveId
+      : state.characterProfiles[0].id;
+    state.character = state.characterProfiles.find(profile => profile.id === state.activeCharacterId)?.name || 'Explorador';
     delete state.coreDilithiumConsumedTotal;
     normalizeDeflectorState(data);
     // Reservas antigas de Nitro/dobra eram percentuais; não são convertidas

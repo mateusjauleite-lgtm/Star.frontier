@@ -52,6 +52,8 @@ export const state = {
   shipOwnerId: '',
   shipFleets: {},
   character: 'Explorador',
+  activeCharacterId: 'player-primary',
+  characterProfiles: [{ id: 'player-primary', kind: 'player', name: 'Explorador', createdAt: null, updatedAt: null, data: {} }],
   camera: 2,
   throttle: false,
   braking: false,
