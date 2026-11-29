@@ -70,7 +70,9 @@ export function createShipyardApp({ container, state, persist = () => {}, onConf
     scene.background = new THREE.Color(0x061321);
     camera = new THREE.PerspectiveCamera(34, 1, 0.1, 1200);
     const isAurora = ship.id === 'aurora-7';
-    const distance = isAurora ? 155 : ({ scout: 72, escort: 94, frigate: 125, explorer: 112 }[ship.classId] || 82);
+    const baseDistance = isAurora ? 155 : ({ scout: 72, escort: 94, frigate: 125, explorer: 112 }[ship.classId] || 82);
+    const dimensions = ship.design?.dimensions || {};
+    const distance = Math.max(baseDistance, Math.max(Number(dimensions.length) || 0, Number(dimensions.width) || 0, Number(dimensions.height) || 0) * 2.2);
     camera.position.set(distance * 0.72, distance * 0.42, distance);
     camera.lookAt(0, 0, 0);
 
