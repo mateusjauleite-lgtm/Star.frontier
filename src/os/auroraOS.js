@@ -291,6 +291,7 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
       showShips();
       return;
     }
+    shipyard?.hide();
     const button = nav.querySelector('[data-panel="' + id + '"]');
     if (!button) return;
     currentView = 'app:' + id;
