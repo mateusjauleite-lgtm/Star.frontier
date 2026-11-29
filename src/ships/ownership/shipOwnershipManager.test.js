@@ -28,6 +28,7 @@ test('criar uma nave registra o personagem como proprietário e capitão', () =>
   const result = manager.createShip({ name: 'Exploradora 01', classId: 'explorer', seed: 88 });
   assert.equal(result.ok, true);
   assert.equal(result.ship.ownerId, 'Mateus');
+  assert.equal(result.ship.runtimeId, 'sfship:Mateus:owned-ship-1');
   assert.equal(result.ship.captainId, 'Mateus');
   assert.equal(result.ship.editable, true);
   assert.equal(manager.getSnapshot().selectedShipId, result.ship.id);
