@@ -10,9 +10,14 @@ function normalizeOwnerId(value) {
   return id ? id.slice(0, 64) : 'local-player';
 }
 
+function createRuntimeId(ownerId, shipId) {
+  return `sfship:${encodeURIComponent(ownerId)}:${encodeURIComponent(shipId)}`;
+}
+
 function createAuroraRecord(ownerId) {
   return {
     id: 'aurora-7',
+    runtimeId: createRuntimeId(ownerId, 'aurora-7'),
     name: 'Aurora-7',
     classId: 'explorer',
     kind: 'historical',
@@ -32,6 +37,7 @@ function normalizeShip(ship, ownerId) {
   const classId = SHIP_CLASSES.has(ship.classId) ? ship.classId : 'scout';
   return {
     id: ship.id.slice(0, 96),
+    runtimeId: createRuntimeId(ownerId, ship.id.slice(0, 96)),
     name: String(ship.name || 'Nave sem nome').slice(0, 32),
     classId,
     kind: ship.id === 'aurora-7' ? 'historical' : 'procedural',
@@ -128,6 +134,7 @@ export function createShipOwnershipManager({
     }, 0) + 1;
     const ship = {
       id: 'owned-ship-' + nextNumber,
+      runtimeId: createRuntimeId(ownerId(), 'owned-ship-' + nextNumber),
       name: String(name || ('Nave ' + nextNumber)).trim().slice(0, 32) || ('Nave ' + nextNumber),
       classId: safeClass,
       kind: 'procedural',
