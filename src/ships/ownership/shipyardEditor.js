@@ -183,6 +183,16 @@ export function createShipyardEditor({ ownership, onReturn = () => {}, onShipCha
     overlay.querySelectorAll('[data-ship-dimension]').forEach(input => {
       input.addEventListener('input', () => saveDimensions(input.dataset.shipDimension, input.value));
     });
+    overlay.querySelector('[data-ship-hull-profile]')?.addEventListener('change', event => {
+      const result = ownership.updateShip(currentShip.id, { design: { hullProfile: event.target.value } });
+      if (result.ok) {
+        currentShip = result.ship;
+        onShipChanged(result.ship);
+        const status = overlay.querySelector('[data-editor-status]');
+        if (status) status.textContent = 'Formato do casco salvo automaticamente.';
+        rebuildModel();
+      }
+    });
     overlay.querySelector('[data-editor-regenerate]')?.addEventListener('click', () => {
       const seed = Math.floor(Math.random() * 0xffffffff) >>> 0;
       const result = ownership.updateShip(currentShip.id, { seed });
@@ -221,6 +231,7 @@ export function createShipyardEditor({ ownership, onReturn = () => {}, onShipCha
       '<label style="display:grid;gap:7px;">Comprimento <output data-dimension-value="length">' + dims.length + ' m</output><input type="range" min="18" max="100" step="1" value="' + dims.length + '" data-ship-dimension="length"></label>' +
       '<label style="display:grid;gap:7px;">Largura <output data-dimension-value="width">' + dims.width + ' m</output><input type="range" min="10" max="60" step="1" value="' + dims.width + '" data-ship-dimension="width"></label>' +
       '<label style="display:grid;gap:7px;">Altura <output data-dimension-value="height">' + dims.height + ' m</output><input type="range" min="4" max="22" step="1" value="' + dims.height + '" data-ship-dimension="height"></label>' +
+      '<label style="display:grid;gap:7px;">Formato do casco<select data-ship-hull-profile style="padding:10px;border-radius:8px;background:#102a3d;color:#e8f6ff;border:1px solid #45677e;"><option value="standard" ' + ((currentShip.design?.hullProfile || 'standard') === 'standard' ? 'selected' : '') + '>Padrão</option><option value="needle" ' + (currentShip.design?.hullProfile === 'needle' ? 'selected' : '') + '>Afilado</option><option value="broad" ' + (currentShip.design?.hullProfile === 'broad' ? 'selected' : '') + '>Largo</option></select></label>' +
       '<button type="button" data-editor-regenerate style="padding:12px;border:1px solid #4384a5;border-radius:10px;background:#123c56;color:#e8f6ff;font-weight:700;">GERAR OUTRO FORMATO</button>' +
       '<button type="button" data-editor-new-ship style="padding:12px;border:1px solid #4384a5;border-radius:10px;background:#0d293c;color:#e8f6ff;font-weight:700;">GERAR NOVA NAVE</button>' +
       '<p data-editor-status style="margin:0;color:#9fc4d8;font-size:13px;">Projeto salvo automaticamente. ID: ' + currentShip.id.toUpperCase() + '</p>' +
