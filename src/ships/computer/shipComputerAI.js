@@ -288,7 +288,7 @@ export function createShipComputerAI({
     if (!command) {
       return { ok: true, intent: 'greeting', response: `À disposição. Sou ${aiName}, integrada ao Ship Computer. Pode escrever uma consulta ou solicitar uma verificação.` };
     }
-    if (/\\b(como voce esta|como voce se sente|estado fisico|sua posicao|onde voce esta|localizacao)\\b/.test(command)) {
+    if (/\b(como voce esta|como voce se sente|estado fisico|sua posicao|onde voce esta|localizacao)\b/.test(command)) {
       if (!crewController) {
         return { ok: false, intent: 'crew-unavailable', response: 'Meu corpo físico ainda não está conectado ao Runtime.' };
       }
