@@ -65,7 +65,7 @@ export function createCharacterActorRuntimeSystem({
   }
 
   return {
-    priority: 9,
+    priority: 25,
     initialize() {
       if (initialized) return false;
       initialized = true;
