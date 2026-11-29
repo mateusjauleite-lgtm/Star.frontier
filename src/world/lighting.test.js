@@ -5,7 +5,11 @@ import { createSpaceLighting, SUN_DISTANCE_SCALE, SUN_MEAN_RADIUS_METERS, EARTH_
 
 test('Sun stays well separated from Earth while preserving the original light direction', () => {
   const scene = new THREE.Scene();
-  const lighting = createSpaceLighting(scene, { starCount: 8, starRadius: 6500 });
+  const lighting = createSpaceLighting(scene, {
+    starCount: 8,
+    starRadius: 6500,
+    worldScaleFactor: EARTH_MEAN_RADIUS_METERS / 600
+  });
   const originalDirection = new THREE.Vector3(-1760, 922, -2526).normalize();
   const actualDirection = lighting.sun.position.clone().normalize();
 
