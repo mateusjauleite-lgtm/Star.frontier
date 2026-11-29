@@ -176,6 +176,7 @@ export function createShipManagementTerminalRenderer({ root, html = template } =
   function renderTelemetry(moduleData, selectedModuleId) {
     const output = layer.querySelector('[data-management-detail-output]');
     if (!output) return;
+    output.classList.toggle('is-ai-chat', selectedModuleId === 'onboard-ai');
 
     // Atualizações do Ship Computer não devem substituir o formulário de chat.
     // O histórico é atualizado dentro do painel existente, preservando o input
