@@ -666,12 +666,20 @@ function syncPauseSettingsControls() {
   state.settings.simulationTimeScale ??= 1;
   const quality = $('pause-quality');
   const sensitivity = $('pause-sens');
+  const cameraHeight = $('pause-camera-height');
+  const cameraDistance = $('pause-camera-distance');
   const timeScale = $('pause-time-scale');
   if (quality) quality.value = normalizeGraphicsQuality(state.settings.quality);
   if (sensitivity) sensitivity.value = String(state.settings.sensitivity ?? 1);
+  if (cameraHeight) cameraHeight.value = String(state.settings.characterCameraHeight ?? 1.78);
+  if (cameraDistance) cameraDistance.value = String(state.settings.characterCameraDistance ?? 3.65);
   if (timeScale) timeScale.value = String(state.settings.simulationTimeScale);
   const readout = $('pause-sens-value');
   if (readout) readout.textContent = Number(sensitivity?.value ?? 1).toFixed(1).replace('.', ',');
+  const heightReadout = $('pause-camera-height-value');
+  if (heightReadout) heightReadout.textContent = Number(cameraHeight?.value ?? 1.78).toFixed(2).replace('.', ',');
+  const distanceReadout = $('pause-camera-distance-value');
+  if (distanceReadout) distanceReadout.textContent = Number(cameraDistance?.value ?? 3.65).toFixed(2).replace('.', ',');
 }
 
 function applyTextureAnisotropy(root, activeRenderer, profile) {
@@ -744,6 +752,22 @@ $('pause-sens')?.addEventListener('input', event => {
   state.settings.sensitivity = Number(event.target.value);
   const readout = $('pause-sens-value');
   if (readout) readout.textContent = state.settings.sensitivity.toFixed(1).replace('.', ',');
+  save();
+});
+
+$('pause-camera-height')?.addEventListener('input', event => {
+  state.settings ||= {};
+  state.settings.characterCameraHeight = THREE.MathUtils.clamp(Number(event.target.value) || 1.78, 1.4, 2.3);
+  const readout = $('pause-camera-height-value');
+  if (readout) readout.textContent = state.settings.characterCameraHeight.toFixed(2).replace('.', ',');
+  save();
+});
+
+$('pause-camera-distance')?.addEventListener('input', event => {
+  state.settings ||= {};
+  state.settings.characterCameraDistance = THREE.MathUtils.clamp(Number(event.target.value) || 3.65, 2.6, 5);
+  const readout = $('pause-camera-distance-value');
+  if (readout) readout.textContent = state.settings.characterCameraDistance.toFixed(2).replace('.', ',');
   save();
 });
 
@@ -1083,7 +1107,28 @@ async function startGame() {
         refinery: dilithiumRefinerySystem,
         warpCore: warpCorePowerSystem,
         mining: miningRuntimeSystem,
-        pauseMenu: { document, state, resetInputs: resetTransientState, memoryManager: memoryManagerSystem.service },
+        pauseMenu: {
+          document,
+          state,
+          resetInputs: resetTransientState,
+          memoryManager: memoryManagerSystem.service,
+          getSessionSnapshot: () => {
+            const character = characterCore.snapshot();
+            const mode = character.mode === 'ship-control' ? 'Pilotando' : 'A pé';
+            const environment = characterInWorldFrame
+              ? 'Terra · superfície'
+              : character.mode === 'ship-control'
+                ? 'Aurora-7 · Ponte · Deck 1'
+                : 'Aurora-7 · Deck ' + (activeDeckIndex + 1);
+            return {
+              character: state.character || 'Explorador',
+              captain: state.user || 'Perfil local',
+              environment,
+              mode,
+              ship: state.activeShipName || 'Aurora-7'
+            };
+          }
+        },
         character: {
           core: characterCore,
           resetTransientState,
@@ -1693,7 +1738,9 @@ function updateCharacterCamera() {
     );
     characterCameraInitialized = true;
   } else {
-    characterCameraOffset.set(0, 1.78, 3.65).applyQuaternion(characterCameraWorldQuaternion);
+    const cameraHeight = THREE.MathUtils.clamp(Number(state.settings?.characterCameraHeight ?? 1.78), 1.4, 2.3);
+    const cameraDistance = THREE.MathUtils.clamp(Number(state.settings?.characterCameraDistance ?? 3.65), 2.6, 5);
+    characterCameraOffset.set(0, cameraHeight, cameraDistance).applyQuaternion(characterCameraWorldQuaternion);
     const desired = characterCameraWorldPosition.clone().add(characterCameraOffset);
     // A câmera acompanha o referencial mundial do personagem sem atraso artificial.
     // O lerp fixo por frame fazia a visão ficar para trás quando a Aurora acelerava

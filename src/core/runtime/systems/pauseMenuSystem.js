@@ -1,5 +1,6 @@
 export function createPauseMenuRuntimeSystem({
   runtime, document, state, resetInputs = () => {}, memoryManager = null,
+  getSessionSnapshot = () => ({}),
   now = () => globalThis.performance?.now?.() ?? Date.now()
 }) {
   if (!runtime || typeof runtime.pause !== 'function' || typeof runtime.resume !== 'function') {
@@ -40,6 +41,17 @@ export function createPauseMenuRuntimeSystem({
     setText('pause-memory-queues', 'Fila de tiles: ' + count(t.queuedTiles) + ' · DEM pendente: ' + count(t.pendingDemTiles));
     return true;
   };
+  const renderSessionOverview = () => {
+    let snapshot = {};
+    try { snapshot = getSessionSnapshot?.() ?? {}; } catch { snapshot = {}; }
+    setText('pause-session-character', snapshot.character || 'Explorador');
+    setText('pause-session-captain', snapshot.captain || 'Perfil local');
+    setText('pause-session-environment', snapshot.environment || 'Ambiente indisponível');
+    setText('pause-session-mode', snapshot.mode || 'A pé');
+    setText('pause-session-ship', snapshot.ship || 'Aurora-7');
+    return snapshot;
+  };
+
   const resetPauseView = () => {
     document.getElementById('pause-menu-actions')?.classList.remove('hidden');
     document.getElementById('pause-settings-panel')?.classList.add('hidden');
@@ -61,6 +73,7 @@ export function createPauseMenuRuntimeSystem({
     const modal = document.getElementById('game-menu-modal');
     if (!modal) return false;
     resetPauseView();
+    renderSessionOverview();
     resetInputs();
     if (state) { state.throttle = false; state.braking = false; state.warpDriveButton = false; }
     modal.classList.remove('hidden');
