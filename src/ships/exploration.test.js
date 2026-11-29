@@ -104,6 +104,12 @@ test('popa nova tem moldura uniforme e duas naceles longas totalmente externas',
     assert.ok(nacelle.getObjectByName(name.startsWith('Port-')
       ? 'Port-Nacelle-Running-Light'
       : 'Starboard-Nacelle-Running-Light'));
+    const side = name.startsWith('Port-') ? 'Port' : 'Starboard';
+    const feed = junction.getObjectByName(`${side}-Warp-Plasma-Feed-Conduit`);
+    assert.ok(feed, 'condutor de plasma deve conectar o braço à nacele');
+    assert.equal(feed.userData.isNacellePlasmaConduit, true);
+    assert.ok(junction.getObjectByName(`${side}-Warp-Plasma-Feed-Core`),
+      'núcleo luminoso do condutor deve existir');
     assert.equal(nacelle.getObjectByName('Port-Nacelle-Root-Collar'), undefined,
       'aros circulares antigos não devem permanecer');
   }

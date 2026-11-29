@@ -499,6 +499,42 @@ export function createExplorationShip() {
     nacelle.add(engineLight);
     engineLights.push(engineLight);
 
+    // Alimentação independente por bombordo/estibordo, acompanhando o braço externo.
+    // O condutor permanece na face inferior e não atravessa os decks.
+    const feedCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(side * 3.2, -15.35, -2),
+      new THREE.Vector3(side * 5.5, -14.05, 18),
+      new THREE.Vector3(side * 8.5, -9.35, 37),
+      new THREE.Vector3(side * 11.0, -7.8, 49.2),
+      new THREE.Vector3(side * 20.5, -2.8, 52.2),
+      new THREE.Vector3(side * 29.5, -0.8, 55)
+    ]);
+    const feedMaterial = new THREE.MeshStandardMaterial({
+      color: 0x176d91, emissive: 0x087da8, emissiveIntensity: 0.72,
+      metalness: 0.82, roughness: 0.22
+    });
+    const feedConduit = new THREE.Mesh(
+      new THREE.TubeGeometry(feedCurve, 96, 0.24, 10, false), feedMaterial
+    );
+    feedConduit.name = side < 0
+      ? 'Port-Warp-Plasma-Feed-Conduit'
+      : 'Starboard-Warp-Plasma-Feed-Conduit';
+    feedConduit.userData.isNacellePlasmaConduit = true;
+    aftNacelleJunction.add(feedConduit);
+
+    const feedCore = new THREE.Mesh(
+      new THREE.TubeGeometry(feedCurve, 96, 0.065, 8, false),
+      new THREE.MeshBasicMaterial({
+        color: 0x7beaff, transparent: true, opacity: 0.82,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      })
+    );
+    feedCore.name = side < 0
+      ? 'Port-Warp-Plasma-Feed-Core'
+      : 'Starboard-Warp-Plasma-Feed-Core';
+    feedCore.userData.isNacellePlasmaConduit = true;
+    aftNacelleJunction.add(feedCore);
+
     const nacelleRunningLight = new THREE.PointLight(0x38d8ff, 1.1, 24);
     nacelleRunningLight.name = side < 0 ? 'Port-Nacelle-Running-Light' : 'Starboard-Nacelle-Running-Light';
     nacelleRunningLight.position.set(-side * 2.15, 0.25, 0);
