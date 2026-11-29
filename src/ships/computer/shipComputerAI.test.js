@@ -234,7 +234,10 @@ test('memória positrônica mantém registros separados por ramificação e perm
 
   const restored = createShipComputer({ shipId: 'memory-ship', aiDatabaseAdapter: adapter });
   restored.boot();
-  assert.equal(restored.onboardAI.recallBranchMemory('temperatura', { branch: 'engineering' }).length, 1);
+  const restoredMatches = restored.onboardAI.recallBranchMemory('temperatura', { branch: 'engineering' });
+  assert.equal(restoredMatches.length, 2);
+  assert.equal(restoredMatches.filter(entry => entry.shared).length, 1);
+  assert.equal(restoredMatches.filter(entry => !entry.shared).length, 1);
   assert.equal(restored.onboardAI.getMemoryStatus().branches.length, 10);
 });
 
