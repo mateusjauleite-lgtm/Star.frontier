@@ -58,3 +58,14 @@ test('saved design dimensions change the generated hull geometry', () => {
   base.userData.disposeProceduralShip();
   edited.userData.disposeProceduralShip();
 });
+
+test('edited dimensions stay within safe geometry bounds', () => {
+  const ship = createProceduralShip({
+    THREE,
+    seed: 12,
+    classId: 'scout',
+    design: { dimensions: { length: 500, width: 1, height: 80 } }
+  });
+  assert.deepEqual(ship.userData.proceduralShip.dimensions, { length: 100, width: 10, height: 22 });
+  ship.userData.disposeProceduralShip();
+});
