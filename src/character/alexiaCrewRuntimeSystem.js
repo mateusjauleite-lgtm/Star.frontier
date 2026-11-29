@@ -13,11 +13,12 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
  */
 export function createAlexiaCrewRuntimeSystem({
   getActor,
+  isPlayerControlled = () => false,
   floorY = 8.91,
   moveSpeed = 2.2,
   defaultMoveDuration = 2
 } = {}) {
-  if (typeof getActor !== 'function') {
+  if (typeof getActor !== 'function' || typeof isPlayerControlled !== 'function') {
     throw new TypeError('A fábrica do corpo físico da Alexia não foi fornecida.');
   }
 
@@ -34,7 +35,7 @@ export function createAlexiaCrewRuntimeSystem({
 
   function move({ direction, durationSeconds = defaultMoveDuration } = {}) {
     const vector = MOVEMENT[direction];
-    if (!actor || !vector) return { accepted: false, reason: 'invalid-actor-or-direction' };
+    if (!actor || isPlayerControlled() || !vector) return { accepted: false, reason: 'invalid-actor-or-direction' };
     const duration = Number(durationSeconds);
     if (!Number.isFinite(duration) || duration <= 0) {
       return { accepted: false, reason: 'invalid-duration' };
@@ -89,7 +90,7 @@ export function createAlexiaCrewRuntimeSystem({
       context.alexiaCrew = crewController;
     },
     update(deltaSeconds) {
-      if (!actor) return;
+      if (!actor || isPlayerControlled()) return;
       const dt = Math.max(0, Number(deltaSeconds) || 0);
       if (moveTimeRemaining > 0) {
         const state = actor.core.snapshot();
