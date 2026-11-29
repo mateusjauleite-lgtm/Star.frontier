@@ -18,6 +18,7 @@ import { EXTERNAL_ELEVATOR_CONFIG } from './ships/externalElevator.js';
 import { getLandingSite } from './ships/flight/landingSites.js';
 import { state, resetTransientState } from './core/state.js';
 import { createCharacterCore } from './character/characterCore.js';
+import { createCharacterSystem } from './character/index.js';
 import { getCharacterManager } from './character/characterManagerService.js';
 import { createCharacterHUD } from './character/characterHUD.js';
 import { createCharacterInteractionMenu } from './character/characterInteractionMenu.js';
@@ -83,7 +84,8 @@ function cloneHudData(value) {
 }
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 
-const characterCore = createCharacterCore();
+let characterCore = createCharacterCore();
+const playerCharacterCore = characterCore;
 const characterInteractionManager = createCharacterInteractionManager({
   button: $('character-action-btn'),
   onTargetChange: target => {
@@ -224,7 +226,13 @@ const characterHUD = createCharacterHUD(document);
 let characterCameraMode = 'third-person';
 let characterCameraInitialized = false;
 let characterModel = null;
+let playerCharacterModel = null;
+let playerCharacterAnimator = null;
+let playerCharacterWeaponController = null;
+let playerCharacterPhysics = null;
 let alexiaCharacter = null;
+let activeCharacterProfileId = 'player-primary';
+const runtimeCharacterActors = new Map();
 let alexiaInteractionMenu = null;
 let nearbyAlexiaInteraction = false;
 let alexiaFollowing = false;
@@ -1097,6 +1105,105 @@ async function startGame() {
       });
       registerGameRuntimeSystems(runtimeBridge, {
         characterManager: getCharacterManager(),
+        characterActors: {
+          manager: getCharacterManager(),
+          resolveActor: profile => {
+            if (profile.id === 'player-primary' && playerCharacterModel) {
+              return {
+                group: playerCharacterModel.group,
+                model: playerCharacterModel,
+                core: playerCharacterCore,
+                animator: playerCharacterAnimator,
+                weapon: playerCharacterWeaponController,
+                physics: playerCharacterPhysics
+              };
+            }
+            if (profile.id === 'alexia-crew') return alexiaCharacter;
+            let actor = runtimeCharacterActors.get(profile.id);
+            if (!actor && profile.id !== 'player-primary' && profile.id !== 'alexia-crew') {
+              actor = createCharacterSystem({
+                model: profile.data?.appearance || {},
+                physics: { gravityKernel },
+                initialHeight: characterModel?.group?.position?.y ?? 8.91,
+                audio: false
+              });
+              actor.initialize();
+              const source = characterModel?.group;
+              const parent = source?.parent || (characterInWorldFrame ? scene : shipVisual) || scene;
+              if (source) {
+                actor.group.position.copy(source.position);
+                actor.group.rotation.copy(source.rotation);
+              }
+              parent?.add(actor.group);
+              actor.group.visible = false;
+              runtimeCharacterActors.set(profile.id, actor);
+            }
+            return actor || null;
+          },
+          captureSession: actor => {
+            const snapshot = actor.core?.snapshot?.() || {};
+            const position = actor.group?.position;
+            const rotation = actor.group?.rotation;
+            return {
+              position: position ? { x: position.x, y: position.y, z: position.z } : null,
+              rotation: rotation ? { x: rotation.x, y: rotation.y, z: rotation.z } : null,
+              health: snapshot.health,
+              stamina: snapshot.stamina,
+              grounded: snapshot.grounded,
+              inWorldFrame: activeCharacterProfileId === 'alexia-crew' ? false : characterInWorldFrame
+            };
+          },
+          restoreSession: (actor, session) => {
+            if (!session) return;
+            if (session.position && [session.position.x, session.position.y, session.position.z].every(Number.isFinite)) {
+              actor.group.position.set(session.position.x, session.position.y, session.position.z);
+            }
+            if (session.rotation && [session.rotation.x, session.rotation.y, session.rotation.z].every(Number.isFinite)) {
+              actor.group.rotation.set(session.rotation.x, session.rotation.y, session.rotation.z);
+            }
+            if (Number.isFinite(session.health)) actor.core?.setHealth?.(session.health);
+            if (Number.isFinite(session.stamina)) actor.core?.setStamina?.(session.stamina);
+            if (typeof session.grounded === 'boolean') actor.core?.setGrounded?.(session.grounded);
+            if (session.inWorldFrame && actor !== alexiaCharacter && scene && actor.group.parent !== scene) {
+              scene.attach(actor.group);
+            } else if (!session.inWorldFrame && actor !== alexiaCharacter && shipVisual &&
+                actor.group.parent !== shipVisual && !characterDeckFrame) {
+              shipVisual.attach(actor.group);
+            }
+          },
+          onDeactivate: actor => {
+            actor.core?.setMovement?.(0, 0);
+            if (actor !== alexiaCharacter && actor.group) actor.group.visible = false;
+          },
+          onActivate: (actor, profile, previousActor) => {
+            if (previousActor && previousActor !== alexiaCharacter && previousActor.group) {
+              previousActor.group.visible = false;
+            }
+            if (actor.group) actor.group.visible = true;
+            characterModel = actor.model || playerCharacterModel;
+            characterCore = actor.core;
+            characterAnimator = actor.animator;
+            characterWeaponController = actor.weapon;
+            characterPhysics = actor.physics;
+            activeCharacterProfileId = profile.id;
+            if (profile.id === 'alexia-crew') {
+              characterInWorldFrame = false;
+              characterWorldGrounded = true;
+              characterWorldVelocity.set(0, 0, 0);
+            } else {
+              characterInWorldFrame = Boolean(profile.data?.session?.inWorldFrame);
+              characterWorldGrounded = Boolean(profile.data?.session?.grounded ?? true);
+              if (!characterInWorldFrame && characterDeckFrame && actor.group.parent !== characterDeckFrame) {
+                characterDeckFrame.attach(actor.group);
+              }
+            }
+            characterYaw = actor.group?.rotation?.y ?? characterYaw;
+            characterControls?.reset?.();
+            characterCameraInitialized = false;
+            updateCharacterHUD();
+          }
+        },
+        isAlexiaPlayerControlled: () => activeCharacterProfileId === 'alexia-crew',
         onCharacterProfileChange: profile => {
           state.character = profile?.name || state.character;
           globalThis.__starFrontierActiveCharacterProfile = profile || null;
@@ -1490,6 +1597,11 @@ async function init3D() {
     characterWeaponController,
     characterPhysics
   } = world);
+
+  playerCharacterModel = characterModel;
+  playerCharacterAnimator = characterAnimator;
+  playerCharacterWeaponController = characterWeaponController;
+  playerCharacterPhysics = characterPhysics;
 
   applyGraphicsSettings();
   planetaryTransportCore = world.planetaryTransportCore;
@@ -2217,7 +2329,7 @@ function updateCharacterMovement(dt) {
 
 function updateAlexiaInteraction(dt = 0) {
   const button = $('character-action-btn');
-  const valid = Boolean(alexiaCharacter?.group && characterModel && shipVisual &&
+  const valid = Boolean(activeCharacterProfileId !== 'alexia-crew' && alexiaCharacter?.group && characterModel && shipVisual &&
     characterCore.snapshot().mode === 'on-foot' && !characterInWorldFrame && !nearbyElevator && activeDeckIndex === 0);
   if (!valid) {
     nearbyAlexiaInteraction = false;
