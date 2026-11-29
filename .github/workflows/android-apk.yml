@@ -63,6 +63,7 @@ on:
       - feature/central-physical-scale-2026-11-22
       - feat/earth-global-gravity-rotation
       - feature/lunar-world-core-2026-11-23
+      - feature/alexia-positronic-activation-diagnostics
   workflow_dispatch:
 
 permissions:
