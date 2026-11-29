@@ -2255,9 +2255,12 @@ function updateAlexiaInteraction(dt = 0) {
     const from = alexiaCharacter.group.position, target = characterModel.group.position;
     const dx = target.x - from.x, dz = target.z - from.z, distance = Math.hypot(dx, dz);
     if (distance > 1.45) {
-      const step = Math.min(distance - 1.35, 2.25 * Math.max(0, dt));
-      const nextX = from.x + dx / distance * step;
-      const nextZ = from.z + dz / distance * step;
+      const followDelta = Math.min(Math.max(0, dt), (distance - 1.35) / 2.25);
+      const displacement = alexiaCharacter.group.userData?.positronicKernel?.movementDelta?.(
+        dx / distance, -dz / distance, 2.25, followDelta
+      ) || [dx / distance * 2.25 * followDelta, dz / distance * 2.25 * followDelta];
+      const nextX = from.x + displacement[0];
+      const nextZ = from.z + displacement[1];
       const previousX = from.x, previousZ = from.z;
       from.x = nextX;
       if (isCharacterPositionBlocked(from, 0) || !isCharacterInsideDeck(from, 0)) from.x = previousX;
