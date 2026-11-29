@@ -89,6 +89,7 @@ export function createCharacterActorRuntimeSystem({
       if (!initialized) return;
       persistSession(activeProfile, activeActor);
       if (activeActor && activeProfile) onDeactivate(activeActor, activeProfile, null);
+      onDispose();
       documentRef?.removeEventListener?.('starfrontier:character-selected', handleSelection);
       activeProfile = null;
       activeActor = null;
