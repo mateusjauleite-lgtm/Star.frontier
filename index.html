@@ -122,14 +122,12 @@
 
     <div id="game-root"></div>
 
-    <!-- HUD 1: PERSONAGEM -->
-    <div id="character-hud" class="character-hud">
+    <!-- HUD DE EXPLORAÇÃO -->
+    <div id="character-hud" class="character-hud" aria-label="HUD de exploração">
       <div class="character-hud-top" data-hud-editable="top">
         <div class="character-identity">
           <span class="character-kicker">STAR FRONTIER // EXPLORAÇÃO</span>
           <b id="character-name">EXPLORADOR</b>
-          <small id="character-mode">A PÉ</small>
-          <small id="character-world-context" class="character-world-context">AMBIENTE PLANETÁRIO</small>
         </div>
         <div class="character-top-actions">
           <button id="character-camera-btn" class="character-camera-btn" type="button">CÂMERA: 1ª PESSOA</button>
@@ -465,11 +463,19 @@
     <div id="game-menu-modal" class="modal hidden">
 
       <div class="modal-card">
-        <h2>JOGO PAUSADO</h2>
+        <h2>AURORA OS</h2>
+        <small class="pause-session-kicker">SESSÃO ATIVA</small>
+        <section id="pause-session-overview" class="pause-session-overview" aria-label="Estado atual da exploração">
+          <div><small>PERSONAGEM</small><b id="pause-session-character">Explorador</b><span id="pause-session-captain">Perfil local</span></div>
+          <div><small>AMBIENTE ATUAL</small><b id="pause-session-environment">Aurora-7 · Deck 1</b></div>
+          <div><small>MODO</small><b id="pause-session-mode">A pé</b></div>
+          <div><small>NAVE ATIVA</small><b id="pause-session-ship">Aurora-7</b></div>
+        </section>
 
         <div id="pause-menu-actions">
-          <button id="resume-btn" class="primary" type="button">CONTINUAR</button>
+          <button id="resume-btn" class="primary" type="button">RETOMAR EXPLORAÇÃO</button>
           <button id="pause-settings-btn" class="secondary" type="button">CONFIGURAÇÕES</button>
+          <button id="pause-memory-btn" class="secondary" type="button">GERENCIAMENTO DE MEMÓRIA</button>
           <button id="edit-character-hud-btn" class="secondary" type="button">EDITOR DE HUD</button>
           <button id="return-menu-btn" class="secondary" type="button">VOLTAR AO MENU</button>
         </div>
@@ -491,6 +497,14 @@
             <input id="pause-sens" type="range" min=".5" max="2" step=".1" value="1">
           </div>
           <div class="field-row">
+            <label for="pause-camera-height">Altura da câmera de exploração <output id="pause-camera-height-value">1,78</output></label>
+            <input id="pause-camera-height" type="range" min="1.4" max="2.3" step=".02" value="1.78">
+          </div>
+          <div class="field-row">
+            <label for="pause-camera-distance">Distância da câmera de exploração <output id="pause-camera-distance-value">3,65</output></label>
+            <input id="pause-camera-distance" type="range" min="2.6" max="5" step=".05" value="3.65">
+          </div>
+          <div class="field-row">
             <label for="pause-time-scale">Velocidade do tempo astronômico</label>
             <select id="pause-time-scale">
               <option value="1">1× · Normal</option>
@@ -503,6 +517,27 @@
           <p class="settings-performance-readout">Desempenho: <b id="pause-fps-value">--</b> FPS (última leitura)</p>
           <button id="pause-settings-back-btn" class="secondary" type="button">VOLTAR</button>
         </section>
+
+        <section id="pause-memory-panel" class="pause-memory-panel hidden" aria-label="Gerenciamento de memória">
+          <header>
+            <div><small>RUNTIME · RECURSOS</small><h3>GERENCIAMENTO DE MEMÓRIA</h3></div>
+            <b id="pause-memory-state">AUTOMÁTICO</b>
+          </header>
+          <div class="pause-memory-grid">
+            <div><small>FPS</small><b id="pause-memory-fps">--</b></div>
+            <div><small>TEMPO DE QUADRO</small><b id="pause-memory-frame-time">--</b></div>
+            <div><small>GEOMETRIAS GPU</small><b id="pause-memory-geometries">--</b></div>
+            <div><small>TEXTURAS GPU</small><b id="pause-memory-textures">--</b></div>
+            <div><small>OBJETOS / MALHAS</small><b id="pause-memory-objects">--</b></div>
+            <div><small>TILES ATIVOS / LIMITE</small><b id="pause-memory-tiles">--</b></div>
+            <div><small>DEM EM CACHE / LIMITE</small><b id="pause-memory-dem">--</b></div>
+            <div><small>HEAP JAVASCRIPT</small><b id="pause-memory-heap">Não disponível</b></div>
+          </div>
+          <p id="pause-memory-profile">Perfil gráfico · nível adaptativo</p>
+          <small id="pause-memory-queues">As filas serão exibidas quando o mundo estiver carregado.</small>
+          <p class="pause-memory-note">A gestão é automática durante a gameplay. Recursos ainda usados pela nave, pelo personagem ou pela região ativa não são descartados para liberar memória.</p>
+          <button id="pause-memory-back-btn" class="secondary" type="button">VOLTAR</button>
+        </section>
       </div>
 
     </div>
@@ -513,8 +548,8 @@
       <div class="character-hud-editor-panel">
         <b>EDITOR DE HUD</b>
         <div class="hud-editor-tabs" role="group" aria-label="Escolher HUD para editar">
-          <button id="hud-editor-character-tab" class="active" type="button" data-hud-editor-target="character">HUD DO PERSONAGEM</button>
-          <button id="hud-editor-pilot-tab" type="button" data-hud-editor-target="pilot">HUD DO PILOTO</button>
+          <button id="hud-editor-character-tab" class="active" type="button" data-hud-editor-target="character">HUD DE EXPLORAÇÃO</button>
+          <button id="hud-editor-pilot-tab" type="button" data-hud-editor-target="pilot">HUD DE PILOTAGEM</button>
         </div>
         <span id="hud-editor-hint">Arraste os elementos do HUD para ajustar suas posições.</span>
         <div id="pilot-hud-profile-tabs" class="pilot-hud-profile-tabs hidden" role="group" aria-label="Perfil de piloto para editar">

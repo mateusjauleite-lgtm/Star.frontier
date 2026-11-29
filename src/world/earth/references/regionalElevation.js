@@ -56,6 +56,7 @@ export function createTerrariumElevationProvider({
   maxCachedTiles = 96,
   createCanvasImpl = createCanvas
 } = {}) {
+  let cacheLimit = Math.max(1, Math.floor(maxCachedTiles));
   const cache = new Map();
   const pending = new Map();
   let disposed = false;
@@ -95,7 +96,7 @@ export function createTerrariumElevationProvider({
       }
       const tile = { width: tileWidth, height: tileHeight, values, source: 'AWS Terrain Tiles / Terrarium' };
       cache.set(key, tile);
-      while (cache.size > maxCachedTiles) cache.delete(cache.keys().next().value);
+      while (cache.size > cacheLimit) cache.delete(cache.keys().next().value);
       return tile;
     })().catch(error => {
       failures++;
@@ -106,6 +107,12 @@ export function createTerrariumElevationProvider({
   }
 
   return {
+    setMaxCachedTiles(value) {
+      if (!Number.isFinite(value) || value < 1) return false;
+      cacheLimit = Math.floor(value);
+      while (cache.size > cacheLimit) cache.delete(cache.keys().next().value);
+      return true;
+    },
     async sampleBatch(points, { zoom = 12 } = {}) {
       if (disposed || !Array.isArray(points) || !points.length) return null;
       const coordinates = points.map(point =>
@@ -147,6 +154,7 @@ export function createTerrariumElevationProvider({
         attribution: 'Tilezen / AWS Terrain Tiles; underlying elevation datasets and native resolution vary by region.',
         zoomDefault: 12,
         cachedTiles: cache.size,
+        maxCachedTiles: cacheLimit,
         pendingTiles: pending.size,
         requests,
         failures

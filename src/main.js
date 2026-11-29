@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { registerAimControls, registerHeldFlightControls, registerFlightSelectionGuards, registerCameraCycleControl } from './controls/gameControls.js';
 import { registerCharacterControls } from './controls/characterControls.js';
+import { registerShipMovementControls } from './controls/shipMovementControls.js';
+import { createGameplayControlModeController } from './ui/gameplayControlModes.js';
 import { registerGameplayActions } from './systems/gameplayActions.js';
 import { createMiningRuntimeSystem } from './systems/miningSystem.js';
 import { loadRuntimeKernel } from './core/runtime/RuntimeKernel.js';
@@ -59,6 +61,7 @@ import { isCharacterInsideAuroraHull } from './ships/hullCollision.js';
 import { createCharacterCameraController } from './core/runtime/camera/characterCameraController.js';
 import { createCameraInputController } from './core/runtime/camera/cameraInputController.js';
 import { createCameraRuntimeSystem } from './core/runtime/systems/cameraRuntimeSystem.js';
+import { createRuntimeMemoryManager } from './core/runtime/memory/memoryManager.js';
 
 const artificialGravityField = createArtificialGravityField();
 const shipShieldSystem = createShipShieldSystem(state);
@@ -377,7 +380,7 @@ load();
 state.settings ||= {};
 state.settings.quality = normalizeGraphicsQuality(state.settings.quality);
 state.settings.simulationTimeScale ??= 1;
-state.ship = 'Nave exploradora';
+// A nave selecionada é restaurada pelo registro de frota do personagem.
 
 /* UTILITÁRIOS */
 
@@ -663,12 +666,20 @@ function syncPauseSettingsControls() {
   state.settings.simulationTimeScale ??= 1;
   const quality = $('pause-quality');
   const sensitivity = $('pause-sens');
+  const cameraHeight = $('pause-camera-height');
+  const cameraDistance = $('pause-camera-distance');
   const timeScale = $('pause-time-scale');
   if (quality) quality.value = normalizeGraphicsQuality(state.settings.quality);
   if (sensitivity) sensitivity.value = String(state.settings.sensitivity ?? 1);
+  if (cameraHeight) cameraHeight.value = String(state.settings.characterCameraHeight ?? 1.78);
+  if (cameraDistance) cameraDistance.value = String(state.settings.characterCameraDistance ?? 3.65);
   if (timeScale) timeScale.value = String(state.settings.simulationTimeScale);
   const readout = $('pause-sens-value');
   if (readout) readout.textContent = Number(sensitivity?.value ?? 1).toFixed(1).replace('.', ',');
+  const heightReadout = $('pause-camera-height-value');
+  if (heightReadout) heightReadout.textContent = Number(cameraHeight?.value ?? 1.78).toFixed(2).replace('.', ',');
+  const distanceReadout = $('pause-camera-distance-value');
+  if (distanceReadout) distanceReadout.textContent = Number(cameraDistance?.value ?? 3.65).toFixed(2).replace('.', ',');
 }
 
 function applyTextureAnisotropy(root, activeRenderer, profile) {
@@ -741,6 +752,22 @@ $('pause-sens')?.addEventListener('input', event => {
   state.settings.sensitivity = Number(event.target.value);
   const readout = $('pause-sens-value');
   if (readout) readout.textContent = state.settings.sensitivity.toFixed(1).replace('.', ',');
+  save();
+});
+
+$('pause-camera-height')?.addEventListener('input', event => {
+  state.settings ||= {};
+  state.settings.characterCameraHeight = THREE.MathUtils.clamp(Number(event.target.value) || 1.78, 1.4, 2.3);
+  const readout = $('pause-camera-height-value');
+  if (readout) readout.textContent = state.settings.characterCameraHeight.toFixed(2).replace('.', ',');
+  save();
+});
+
+$('pause-camera-distance')?.addEventListener('input', event => {
+  state.settings ||= {};
+  state.settings.characterCameraDistance = THREE.MathUtils.clamp(Number(event.target.value) || 3.65, 2.6, 5);
+  const readout = $('pause-camera-distance-value');
+  if (readout) readout.textContent = state.settings.characterCameraDistance.toFixed(2).replace('.', ',');
   save();
 });
 
@@ -835,6 +862,8 @@ let activeDeckIndex = 0;
 let shipYaw;
 let shipPitch;
 let shipVisual;
+let shipRuntimeLocator = null;
+let locateFleetShip = null;
 let shipLandingGear;
 let shipLandingGearContactPoints = [];
 
@@ -973,8 +1002,13 @@ async function bootApplication() {
   show('game-screen');
   loadingScreen?.classList.remove('hidden');
 
+  // Primeiro confirma que a interface de carregamento já está visível.
+  // Só depois conecta os controles de personagem e de pilotagem.
+  await loadingStep(8, 'Inicializando Star.frontier...');
+  initializeGameplayControlModes();
+  await new Promise(resolve => setTimeout(resolve, 180));
+
   const stages = [
-    [8, 'Inicializando Star.frontier...'],
     [28, 'Carregando os sistemas do jogo...'],
     [54, 'Preparando a interface do piloto...'],
     [78, 'Carregando o menu principal...'],
@@ -1035,8 +1069,15 @@ async function startGame() {
       });
       cameraRuntimeInput = cameraRuntimeSystem.service.input;
       cameraRuntimeService = cameraRuntimeSystem.service;
+      const memoryManagerSystem = createRuntimeMemoryManager({
+        getRenderer: () => renderer,
+        getScene: () => scene,
+        getEarthSystem: () => earthSystem,
+        getQualityProfile: () => state.settings?.quality
+      });
       registerGameRuntimeSystems(runtimeBridge, {
         cameraRuntime: cameraRuntimeSystem,
+        memoryManager: memoryManagerSystem,
         audioManager,
         getAlexiaCharacter: () => alexiaCharacter,
         shipManagementTerminal,
@@ -1066,7 +1107,28 @@ async function startGame() {
         refinery: dilithiumRefinerySystem,
         warpCore: warpCorePowerSystem,
         mining: miningRuntimeSystem,
-        pauseMenu: { document, state, resetInputs: resetTransientState },
+        pauseMenu: {
+          document,
+          state,
+          resetInputs: resetTransientState,
+          memoryManager: memoryManagerSystem.service,
+          getSessionSnapshot: () => {
+            const character = characterCore.snapshot();
+            const mode = character.mode === 'ship-control' ? 'Pilotando' : 'A pé';
+            const environment = characterInWorldFrame
+              ? 'Terra · superfície'
+              : character.mode === 'ship-control'
+                ? 'Aurora-7 · Ponte · Deck 1'
+                : 'Aurora-7 · Deck ' + (activeDeckIndex + 1);
+            return {
+              character: state.character || 'Explorador',
+              captain: state.user || 'Perfil local',
+              environment,
+              mode,
+              ship: state.activeShipName || 'Aurora-7'
+            };
+          }
+        },
         character: {
           core: characterCore,
           resetTransientState,
@@ -1382,6 +1444,8 @@ async function init3D() {
     shipYaw,
     shipPitch,
     shipVisual,
+    shipRuntimeLocator,
+    locateFleetShip,
     engineFlames,
     engineLights,
     maneuveringFlames,
@@ -1403,6 +1467,20 @@ async function init3D() {
 
   applyGraphicsSettings();
   planetaryTransportCore = world.planetaryTransportCore;
+
+  // Resolve the character's selected persistent ship ID into this Runtime session.
+  // This locates/loads its model without silently replacing the current flight vehicle.
+  const selectedFleetOwner = String(state.shipOwnerId || state.user || 'local-player');
+  const selectedFleet = state.shipFleets?.[selectedFleetOwner];
+  const selectedFleetShip = selectedFleet?.ships?.find(item => item.id === selectedFleet.selectedShipId);
+  if (selectedFleetShip && selectedFleetShip.id !== 'aurora-7') {
+    const runtimeEntry = locateFleetShip?.(selectedFleetShip);
+    if (runtimeEntry) {
+      document.dispatchEvent(new CustomEvent('starfrontier:ship-runtime-located', {
+        detail: { shipId: selectedFleetShip.id, runtimeId: runtimeEntry.runtimeId }
+      }));
+    }
+  }
   terrestrialTransportBase = world.terrestrialTransportBase;
   planetaryTransportTerminal?.destroy?.();
   terrestrialTransportTerminal?.destroy?.();
@@ -1646,11 +1724,13 @@ function updateCharacterCamera() {
     if (earthCenter) cameraUp.copy(characterCameraWorldPosition).sub(earthCenter).normalize();
   }
   camera.up.copy(cameraUp);
-  const target = characterCameraWorldPosition.clone().addScaledVector(cameraUp, 1.25);
+  // Mantém o ponto de mira na altura do tórax superior, evitando a sensação
+  // de câmera baixa sem deslocar o referencial físico do personagem.
+  const target = characterCameraWorldPosition.clone().addScaledVector(cameraUp, 1.48);
   const cameraPitch = characterInWorldFrame ? groundCameraPitch : characterPitch;
 
   if (characterCameraMode === 'first-person') {
-    characterCameraOffset.copy(cameraUp).multiplyScalar(1.62);
+    characterCameraOffset.copy(cameraUp).multiplyScalar(1.72);
     camera.position.copy(characterCameraWorldPosition).add(characterCameraOffset);
     characterLookEuler.set(cameraPitch, 0, 0, 'YXZ');
     camera.quaternion.copy(characterCameraWorldQuaternion).multiply(
@@ -1658,21 +1738,15 @@ function updateCharacterCamera() {
     );
     characterCameraInitialized = true;
   } else {
-    characterCameraOffset.set(0, 1.55, 3.35).applyQuaternion(characterCameraWorldQuaternion);
+    const cameraHeight = THREE.MathUtils.clamp(Number(state.settings?.characterCameraHeight ?? 1.78), 1.4, 2.3);
+    const cameraDistance = THREE.MathUtils.clamp(Number(state.settings?.characterCameraDistance ?? 3.65), 2.6, 5);
+    characterCameraOffset.set(0, cameraHeight, cameraDistance).applyQuaternion(characterCameraWorldQuaternion);
     const desired = characterCameraWorldPosition.clone().add(characterCameraOffset);
-    // Na primeira apresentação, posiciona a câmera diretamente atrás do piloto.
-    // O lerp só começa depois disso; evita a câmera atravessar a cena desde a origem,
-    // dando a impressão de que o personagem está caindo/entrando pelo alto.
-    if (!characterCameraInitialized) {
-      camera.position.copy(desired);
-      characterCameraInitialized = true;
-    } else if (characterInWorldFrame) {
-      // No exterior, o personagem e o terreno usam um referencial geográfico
-      // comum. Seguir a posição exata evita atraso variável e tremor de perseguição.
-      camera.position.copy(desired);
-    } else {
-      camera.position.lerp(desired, 0.36);
-    }
+    // A câmera acompanha o referencial mundial do personagem sem atraso artificial.
+    // O lerp fixo por frame fazia a visão ficar para trás quando a Aurora acelerava
+    // e introduzia oscilação conforme a taxa de quadros variava no Android.
+    camera.position.copy(desired);
+    characterCameraInitialized = true;
     // Impede que a câmera atravesse anteparas ou saia do casco em corredores/decks.
     if (!characterInWorldFrame && shipVisual) {
       shipVisual.updateWorldMatrix(true, true);
@@ -1686,7 +1760,9 @@ function updateCharacterCamera() {
         if (obstruction) {
           const safeDistance = Math.max(0.45, obstruction.distance - 0.32);
           const safePosition = target.clone().addScaledVector(rayDirection, safeDistance);
-          camera.position.lerp(safePosition, 0.8);
+          // A correção de obstrução é aplicada no mesmo frame para não disputar
+          // com o seguimento do personagem e produzir tremor perto das paredes.
+          camera.position.copy(safePosition);
         }
       }
     }
@@ -1900,6 +1976,7 @@ function updateShipSystems(dt) {
 function updateCharacterMovement(dt) {
   if (!characterModel || characterCore.snapshot().mode !== 'on-foot') return;
   syncCharacterDeckFrame();
+  gameplayControlModes?.setMode(characterInWorldFrame ? 'on-foot-planet' : 'on-foot-ship');
   // A gravidade artificial pertence somente ao referencial interno da nave.
   // No exterior, o personagem usa exclusivamente a gravidade planetária.
   if (!characterInWorldFrame) artificialGravityField.update(dt, state);
@@ -2821,6 +2898,8 @@ function updatePilotInteraction() {
   updateCharacterHUD();
 }
 
+let gameplayControlModes = null;
+
 const characterInteractionCandidates = [
   {
     id: 'alexia', priority: 100, available: false,
@@ -2959,6 +3038,13 @@ function updateCharacterAction() {
 }
 
 function setPilotInterface(activePilot) {
+  const mode = activePilot
+    ? 'piloting'
+    : characterInWorldFrame ? 'on-foot-planet' : 'on-foot-ship';
+  if (gameplayControlModes) {
+    gameplayControlModes.setMode(mode);
+    return;
+  }
   characterHUD.show(!activePilot);
   ['hud', 'warp-drive-display', 'flight-controls', 'leave-pilot-btn'].forEach(id => {
     $(id)?.classList.toggle('hidden', !activePilot);
@@ -3078,74 +3164,13 @@ function updateCamera() {
 
 /* JOYSTICK */
 
-function bindStick(id, key) {
-  const element = $(id);
-  if (!element) return;
-
-  const knob = element.querySelector('.knob');
-  let pointer = null;
-  const hasPropulsion = () => Number(state.fuel) > 0 || Number(state.refinedDilithium) > 0 || state.maneuveringAssist !== false;
-  const isCharacterWalking = () => characterCore.snapshot().mode === 'on-foot' && !shipManagementTerminal.getSnapshot().open;
-  const reset = () => {
-    state[key].x = 0;
-    state[key].y = 0;
-    if (knob) knob.style.transform = 'translate(-50%,-50%)';
-    element.classList.remove('is-active');
-  };
-
-  const moveStick = event => {
-    if (key === 'move' && isCharacterWalking()) { reset(); return; }
-    const rect = element.getBoundingClientRect();
-    const max = Math.max(1, rect.width * 0.34);
-    let x = event.clientX - rect.left - rect.width / 2;
-    let y = event.clientY - rect.top - rect.height / 2;
-    const length = Math.hypot(x, y);
-    if (length > max) { x *= max / length; y *= max / length; }
-
-    if (key === 'move' && !hasPropulsion()) {
-      reset();
-      element.classList.add('no-propulsion');
-      return;
-    }
-    element.classList.remove('no-propulsion');
-    state[key].x = THREE.MathUtils.clamp(x / max, -1, 1);
-    state[key].y = THREE.MathUtils.clamp(y / max, -1, 1);
-    if (knob) knob.style.transform = `translate(-50%,-50%) translate(${x}px,${y}px)`;
-  };
-
-  element.addEventListener('pointerdown', event => {
-    if (pointer !== null || (event.pointerType === 'mouse' && event.button !== 0)) return;
-    if (key === 'move' && isCharacterWalking()) return;
-    if (key === 'move' && !hasPropulsion()) {
-      element.classList.add('no-propulsion');
-      return;
-    }
-    event.preventDefault();
-    pointer = event.pointerId;
-    element.classList.add('is-active');
-    try { element.setPointerCapture(pointer); } catch {}
-    moveStick(event);
-  });
-
-  element.addEventListener('pointermove', event => {
-    if (pointer !== event.pointerId) return;
-    event.preventDefault();
-    moveStick(event);
-  });
-
-  const end = event => {
-    if (pointer !== event.pointerId) return;
-    pointer = null;
-    reset();
-  };
-  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => element.addEventListener(type, end));
-  window.addEventListener('blur', () => {
-    pointer = null;
-    reset();
-  });
-}
-
-bindStick('move-stick', 'move');
+const shipMovementControls = registerShipMovementControls({
+  document,
+  window,
+  state,
+  THREE,
+  hasPropulsion: () => Number(state.fuel) > 0 || Number(state.refinedDilithium) > 0 || state.maneuveringAssist !== false
+});
 
 const characterControls = registerCharacterControls({
   document,
@@ -3429,7 +3454,7 @@ document.addEventListener('visibilitychange', () => {
   handleRuntimeVisibility(document.hidden);
 });
 
-registerAimControls({ document, THREE, state, getCameraInput: () => cameraRuntimeInput });
+const shipAimControls = registerAimControls({ document, THREE, state, getCameraInput: () => cameraRuntimeInput });
 const instrumentBindings = [
   ['hull', 'hull-bar', 100], ['shield', 'shield-bar', 100],
   ['fuel', 'fuel-bar', 100], ['speed', 'speed-bar', 12000]
@@ -3448,7 +3473,7 @@ instrumentBindings.forEach(([valueId]) => {
   if (value) instrumentObserver.observe(value, { childList:true, characterData:true, subtree:true });
 });
 updateInstrumentBars();
-registerHeldFlightControls({
+const shipCommandControls = registerHeldFlightControls({
   document, window, state,
   dispatchPropulsionCommand: payload => {
     const response = shipComputer.dispatch('pilot-console', 'propulsion', 'setPilotInput', payload);
@@ -3466,6 +3491,43 @@ document.querySelectorAll('[data-warp-stage]').forEach(button => {
   });
 });
 registerFlightSelectionGuards({ document });
+
+function initializeGameplayControlModes() {
+  if (gameplayControlModes) return true;
+  try {
+    const controller = createGameplayControlModeController({
+      document,
+      characterHUD,
+      characterControls,
+      shipMovementControls,
+      shipAimControls,
+      shipCommandControls,
+      applyHudLayout,
+      readHudLayout
+    });
+    controller.setMode(characterInWorldFrame ? 'on-foot-planet' : 'on-foot-ship');
+    gameplayControlModes = controller;
+    return true;
+  } catch (error) {
+    // Uma falha na integração de controles não pode impedir a tela inicial
+    // nem bloquear a inicialização do aplicativo antes de bootApplication().
+    console.error('Não foi possível ativar os modos de controle:', error);
+    gameplayControlModes = null;
+    characterControls.reset();
+    shipMovementControls.reset();
+    characterControls.setEnabled(true);
+    shipMovementControls.setEnabled(false);
+    shipAimControls?.reset?.();
+    shipAimControls?.setEnabled?.(false);
+    shipCommandControls?.reset?.();
+    shipCommandControls?.setEnabled?.(false);
+    characterHUD.show(true);
+    ['hud', 'warp-drive-display', 'flight-controls', 'leave-pilot-btn'].forEach(id => {
+      $(id)?.classList.add('hidden');
+    });
+    return false;
+  }
+}
 
 function cancelLandingGuidance(reason = 'cancelled') {
   shipLandingAutopilot?.cancel?.();

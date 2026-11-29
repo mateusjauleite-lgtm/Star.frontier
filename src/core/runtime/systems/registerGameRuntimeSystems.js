@@ -45,7 +45,8 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
     readDeflectorInputs = () => ({}),
     onDeflectorCreated = () => {},
     getAlexiaCharacter = () => null,
-    cameraRuntime = null
+    cameraRuntime = null,
+    memoryManager = null
   } = dependencies;
   const warpCore = suppliedWarpCore || createWarpCorePowerSystem({ state, persist: saveState });
   const deflector = suppliedDeflector || createDeflectorRuntimeSystem({
@@ -72,6 +73,7 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
   if (mining) runtime.registerSystem('mining', mining);
   if (pauseMenu) runtime.registerSystem('pause-menu', createPauseMenuRuntimeSystem({ ...pauseMenu, runtime }));
   if (warpCore) runtime.registerSystem('warp-core-power', warpCore);
+  if (memoryManager) runtime.registerSystem('memory-manager', memoryManager);
   if (cameraRuntime) runtime.registerSystem('camera-runtime', cameraRuntime);
   runtime.registerSystem('gameplay', createGameplayRuntimeSystem(gameplay));
   if (deflector) runtime.registerSystem('deflector-core', deflector);

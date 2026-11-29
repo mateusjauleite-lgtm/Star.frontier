@@ -106,6 +106,10 @@ export function createEarthCore(options = {}) {
     getCollisionSurface() {
       return layers.terrain?.collisionSurface ?? null;
     },
+    setTerrainMemoryBudget(budget) {
+      if (disposed) return false;
+      return layers.terrain?.setMemoryBudget?.(budget) ?? false;
+    },
     prepareTerrainRegion({ latitudeDeg, longitudeDeg, altitudeMeters = 0 } = {}) {
       if (disposed) return Promise.resolve({ ok: false, reason: 'earth-disposed' });
       const prepare = layers.terrain?.prepareRegion;
