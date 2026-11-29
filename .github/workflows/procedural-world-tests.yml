@@ -4,6 +4,10 @@ on:
   pull_request:
     paths:
       - "src/ships/procedural/**"
+      - "src/ships/ownership/**"
+      - "src/os/auroraOS.js"
+      - "src/core/state.js"
+      - "src/core/storage.js"
       - "src/world/gameWorld.js"
       - "scripts/fetch-jau-osm.mjs"
       - "scripts/*.test.js"
