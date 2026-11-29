@@ -9,6 +9,7 @@ export function createCharacterInteractionMenu({ root, camera, actor, onConfirm 
   menu.setAttribute('aria-label', 'Interação com Alexia');
   menu.innerHTML = `
     <div class="crew-wheel-title">ALEXIA <small>INTERAÇÃO</small></div>
+    <button class="crew-wheel-option crew-power" type="button" data-action="power-on" aria-label="Ligar Alexia">⏻<span>LIGAR</span></button>
     <button class="crew-wheel-option crew-follow" type="button" data-action="follow" aria-label="Seguir jogador">↗<span>SEGUIR</span></button>
     <button class="crew-wheel-option crew-console" type="button" disabled aria-label="Ocupar console e trabalhar">⌘<span>OCUPAR CONSOLE</span><small>EM BREVE</small></button>
     <button class="crew-wheel-close" type="button" aria-label="Fechar menu">×</button>
@@ -21,9 +22,11 @@ export function createCharacterInteractionMenu({ root, camera, actor, onConfirm 
 
   const confirmPanel = menu.querySelector('.crew-confirm');
   const followButton = menu.querySelector('.crew-follow');
+  const powerButton = menu.querySelector('.crew-power');
   const confirmDescription = menu.querySelector('.crew-confirm-description');
   let selectedAction = null;
   let following = false;
+  let powered = false;
 
   function syncFollowAction() {
     const action = following ? 'stop-follow' : 'follow';
@@ -38,6 +41,16 @@ export function createCharacterInteractionMenu({ root, camera, actor, onConfirm 
   function setFollowing(value) {
     following = Boolean(value);
     syncFollowAction();
+  }
+
+  function setPowered(value) {
+    powered = Boolean(value);
+    powerButton.dataset.action = powered ? 'power-off' : 'power-on';
+    powerButton.setAttribute('aria-label', powered ? 'Desligar Alexia' : 'Ligar Alexia');
+    powerButton.querySelector('span').textContent = powered ? 'DESLIGAR' : 'LIGAR';
+    powerButton.classList.toggle('is-powered', powered);
+    followButton.disabled = !powered;
+    if (!powered) setFollowing(false);
   }
 
   function close() {
@@ -68,11 +81,26 @@ export function createCharacterInteractionMenu({ root, camera, actor, onConfirm 
     menu.style.top = Math.max(110, Math.min(rect.height - 100, y)) + 'px';
   }
 
+  function requestAction(action, description) {
+    selectedAction = action;
+    confirmDescription.textContent = description;
+    confirmPanel.classList.remove('hidden');
+    menu.classList.add('is-confirming');
+  }
+
+  powerButton.addEventListener('click', () => {
+    const action = powered ? 'power-off' : 'power-on';
+    requestAction(action, powered
+      ? 'Alexia salvará seu estado e desligará o núcleo positrônico.'
+      : 'Alexia inicializará a consciência operacional e executará o autodiagnóstico.');
+  });
+
   followButton.addEventListener('click', () => {
     selectedAction = followButton.dataset.action;
     syncFollowAction();
-    confirmPanel.classList.remove('hidden');
-    menu.classList.add('is-confirming');
+    requestAction(selectedAction, following
+      ? 'Alexia permanecerá onde está.'
+      : 'Alexia seguirá você.');
   });
   menu.querySelector('[data-confirm="back"]').addEventListener('click', () => {
     selectedAction = null;
@@ -86,6 +114,11 @@ export function createCharacterInteractionMenu({ root, camera, actor, onConfirm 
   menu.querySelector('.crew-wheel-close').addEventListener('click', close);
 
   syncFollowAction();
+  setPowered(false);
 
-  return Object.freeze({ open, close, updatePosition, setFollowing, dispose: () => menu.remove(), isOpen: () => !menu.classList.contains('hidden') });
+  return Object.freeze({
+    open, close, updatePosition, setFollowing, setPowered,
+    dispose: () => menu.remove(),
+    isOpen: () => !menu.classList.contains('hidden')
+  });
 }
