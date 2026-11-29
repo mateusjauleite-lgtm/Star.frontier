@@ -98,6 +98,7 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
         ${profiles.map(profile => {
           const selected = profile.id === activeId;
           const companion = profile.kind === 'companion';
+          const alexiaCoreLinked = profile.id === 'alexia-crew';
           const savedSession = profile.data?.session;
           const savedCameraMode = savedSession?.camera?.mode === 'first-person' ? '1ª PESSOA' : '3ª PESSOA';
           const hasPersonalInventory = Array.isArray(profile.data?.inventory?.items);
@@ -105,7 +106,7 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
             <article class="aurora-character-card${selected ? ' is-selected' : ''}">
               <div class="aurora-character-avatar">${companion ? '✦' : '◉'}</div>
               <div class="aurora-character-info">
-                <span>${companion ? 'TRIPULANTE / IA' : 'PERSONAGEM JOGÁVEL'}</span>
+                <span>${companion ? 'TRIPULANTE / IA' : 'PERSONAGEM JOGÁVEL'}${alexiaCoreLinked ? ' · NÚCLEO ÚNICO / CORPO VINCULADO' : ''}</span>
                 <b>${escapeHtml(profile.name)}</b>
                 <small>${savedSession ? `SESSÃO PERSISTIDA · CÂMERA ${savedCameraMode}${savedSession.hudLayout ? ' · HUD INDIVIDUAL' : ''}` : 'SESSÃO AINDA NÃO INICIADA'}${hasPersonalInventory ? ' · INVENTÁRIO INDIVIDUAL' : ''} · ${escapeHtml(profile.id)}</small>
               </div>
