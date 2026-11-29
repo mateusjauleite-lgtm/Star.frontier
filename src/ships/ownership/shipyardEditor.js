@@ -101,7 +101,9 @@ export function createShipyardEditor({ ownership, onReturn = () => {}, onShipCha
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0x061321);
     camera = new THREE.PerspectiveCamera(38, 1, 0.1, 500);
-    camera.position.set(64, 39, 88);
+    const dimensions = dimensionsFor(currentShip);
+    const span = Math.max(dimensions.length, dimensions.width, dimensions.height);
+    camera.position.set(span * 1.35, span * 0.85, span * 1.8);
     camera.lookAt(0, 0, 0);
     try {
       renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'low-power' });
@@ -132,6 +134,22 @@ export function createShipyardEditor({ ownership, onReturn = () => {}, onShipCha
     resizeHandler = resize;
     window.addEventListener('resize', resize);
     resize();
+    let pointerX = null;
+    canvas.style.touchAction = 'none';
+    canvas.addEventListener('pointerdown', event => {
+      pointerX = event.clientX;
+      canvas.setPointerCapture?.(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', event => {
+      if (pointerX === null || !model) return;
+      const delta = event.clientX - pointerX;
+      pointerX = event.clientX;
+      model.rotation.y += delta * 0.008;
+      renderer?.render(scene, camera);
+    });
+    const endPointer = () => { pointerX = null; };
+    canvas.addEventListener('pointerup', endPointer);
+    canvas.addEventListener('pointercancel', endPointer);
     rebuildModel();
     let lastFrameAt = 0;
     const tick = timestamp => {
