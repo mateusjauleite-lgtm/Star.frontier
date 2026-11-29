@@ -60,9 +60,9 @@ export function createPositronicActivationController({
     };
   }
 
-  function runDiagnostics() {
+  function runDiagnostics({ energyCheck = null } = {}) {
     const checks = [
-      check('energy', getEnergyStatus),
+      energyCheck || check('energy', getEnergyStatus),
       check('core-integrity', checkCoreIntegrity),
       check('memory-integrity', checkMemoryIntegrity)
     ];
@@ -125,7 +125,7 @@ export function createPositronicActivationController({
     consciousnessRestored = true;
 
     publish('diagnosing');
-    const report = runDiagnostics();
+    const report = runDiagnostics({ energyCheck: energy });
     const criticalFailures = report.findings.filter(item => {
       if (item.id === 'energy' || item.id === 'core-integrity' || item.id === 'memory-integrity') return true;
       const id = item.id.replace('branch:', '');
