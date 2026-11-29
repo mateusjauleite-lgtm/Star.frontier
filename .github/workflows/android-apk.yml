@@ -39,9 +39,12 @@ on:
       - feature/central-physical-scale-2026-11-22
       - feature/earth-scale-mineral-field-labels-2026-11-22
       - feature/aurora-propulsion-warp-nacelle-interiors
+      - feature/alexia-positronic-interaction-proximity
+      - feature/alexia-positronic-crew-screen
+      - feature/alexia-positronic-console-gameplay-integration
+      - feature/alexia-positronic-character-inventory
   pull_request:
     branches:
-      - feature/alexia-positronic-gameplay
       - feature/alexia-chat-core
       - feature/core-runtime-foundation
       - feature/refinery-core-energy-final-validation
@@ -65,6 +68,9 @@ on:
       - feat/earth-global-gravity-rotation
       - feature/lunar-world-core-2026-11-23
       - feature/alexia-positronic-activation-diagnostics
+      - feature/alexia-positronic-memory-cpp
+      - feature/alexia-positronic-console-gameplay-integration
+      - feature/alexia-positronic-interaction-proximity
   workflow_dispatch:
 
 permissions:

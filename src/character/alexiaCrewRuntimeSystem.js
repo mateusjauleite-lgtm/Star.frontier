@@ -112,8 +112,13 @@ export function createAlexiaCrewRuntimeSystem({
       }),
       checkMemoryIntegrity: () => {
         const database = ai?.getDatabase?.();
-        return { ok: Boolean(database && Array.isArray(database.messages) &&
-          Array.isArray(database.knowledge) && Array.isArray(database.observations)) };
+        const branches = database?.branchMemories;
+        return {
+          ok: Boolean(database && Array.isArray(database.messages) &&
+            Array.isArray(database.knowledge) && Array.isArray(database.observations) &&
+            branches && Object.values(branches).every(Array.isArray) &&
+            Array.isArray(database.sharedMemories))
+        };
       },
       branches,
       branchAdapters: {
@@ -122,8 +127,21 @@ export function createAlexiaCrewRuntimeSystem({
           activate: () => ({ ok: typeof ai?.processMessage === 'function' })
         },
         memory: {
-          diagnose: () => ({ ok: typeof ai?.getDatabase === 'function' }),
-          activate: () => ({ ok: Boolean(ai?.getDatabase?.()) })
+          diagnose: () => ({
+            ok: typeof ai?.getDatabase === 'function' &&
+              typeof ai?.connectPositronicMemoryKernel === 'function' &&
+              typeof ai?.recallBranchMemory === 'function'
+          }),
+          activate: () => {
+            const connection = ai?.connectPositronicMemoryKernel?.(kernel);
+            const activation = ai?.activateMemoryBranch?.();
+            return {
+              ok: Boolean(connection?.accepted && activation?.ok),
+              reason: 'memory-kernel-connection-failed',
+              backend: connection?.backend || 'unavailable'
+            };
+          },
+          shutdown: () => ai?.deactivateMemoryBranch?.()
         },
         mobility: {
           diagnose: () => ({ ok: Boolean(actor?.group && actor?.core) }),

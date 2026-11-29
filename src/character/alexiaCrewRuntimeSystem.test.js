@@ -37,10 +37,14 @@ function makeActor() {
 
 function makeAI() {
   let boundController = null;
-  const database = { messages: [], knowledge: [], observations: [], diagnostics: [], actions: [] };
+  const database = { messages: [], knowledge: [], observations: [], diagnostics: [], actions: [], branchMemories: { reasoning: [], perception: [], learning: [], planning: [], navigation: [], engineering: [], communication: [], mobility: [], diagnostics: [], security: [] }, sharedMemories: [] };
   return {
     snapshot: () => ({ status: 'online' }),
     getDatabase: () => database,
+    connectPositronicMemoryKernel: () => ({ accepted: true, backend: 'javascript-fallback' }),
+    activateMemoryBranch: () => ({ ok: true }),
+    deactivateMemoryBranch: () => ({ ok: true }),
+    recallBranchMemory: () => [],
     processMessage: () => ({ ok: true }),
     processUtterance: () => ({ ok: true }),
     bindCrewController(controller) {
