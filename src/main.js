@@ -22,6 +22,7 @@ import { createCharacterHUD } from './character/characterHUD.js';
 import { createCharacterInteractionMenu } from './character/characterInteractionMenu.js';
 import { createCharacterInteractionManager } from './character/characterInteractionManager.js';
 import { createPositronicInteractionProximity } from './character/positronic/positronicInteractionProximity.js';
+import { loadPositronicKernel } from './character/positronic/positronicKernel.js';
 import { createCharacterAudio } from './character/characterAudio.js';
 import { createShipAudio } from './ships/shipAudio.js';
 import { audioManager } from './systems/audioManager.js';
@@ -113,6 +114,11 @@ const positronicInteractionProximity = createPositronicInteractionProximity({
       source: 'positronic-interaction'
     });
   }
+});
+loadPositronicKernel().then(kernel => {
+  positronicInteractionProximity.setKernel(kernel);
+}).catch(() => {
+  // A ramificação mantém o fallback JavaScript se o módulo WASM não carregar.
 });
 shipComputer.registerTerminal({
   id: 'ship-management-terminal',
