@@ -18,7 +18,8 @@
     "prepare:earth:etopo": "python3 scripts/prepare-etopo2022.py",
     "prepare:earth:visual": "python3 scripts/prepare-earth-blue-marble.py",
     "build:gravity:wasm": "bash scripts/build-gravity-wasm.sh",
-    "build:runtime:wasm": "bash scripts/build-runtime-wasm.sh"
+    "build:runtime:wasm": "bash scripts/build-runtime-wasm.sh",
+    "test:osm": "node --test src/world/earth/osm/fetchJauOsm.test.js"
   },
   "dependencies": {
     "@capacitor/core": "^7.4.3",
