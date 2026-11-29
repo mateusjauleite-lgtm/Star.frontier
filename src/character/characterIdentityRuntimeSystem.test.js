@@ -140,3 +140,32 @@ test('troca o nome da plaqueta quando o perfil é atualizado e remove recursos a
   assert.equal(actor.group.children.length, 0);
   assert.equal(documentRef.listeners.has('starfrontier:character-selected'), false);
 });
+
+
+test('a entidade ativa acompanha o evento mesmo antes do gerenciador confirmar o novo ID', () => {
+  const entities = new EntityManager();
+  const profiles = [
+    { id: 'player-primary', name: 'Explorador', kind: 'player', data: {} },
+    { id: 'alexia-crew', name: 'Alexia', kind: 'companion', data: { identity: 'alexia-ai', runtimeRole: 'shipboard-ai' } }
+  ];
+  let activeId = 'player-primary';
+  const documentRef = makeDocument();
+  const system = createCharacterIdentityRuntimeSystem({
+    entityManager: entities,
+    characterManager: {
+      list: () => profiles,
+      getActiveId: () => activeId
+    },
+    resolveActor: () => makeActor(),
+    three: makeThree(),
+    documentRef
+  });
+
+  system.initialize();
+  documentRef.listeners.get('starfrontier:character-selected')({
+    detail: { profile: profiles[1], previous: profiles[0] }
+  });
+  assert.equal(entities.get('character:player').status, 'inactive');
+  assert.equal(entities.get('character:alexia').status, 'active');
+  system.dispose();
+});
