@@ -3,19 +3,25 @@ import assert from 'node:assert/strict';
 import { createAlexiaCrewRuntimeSystem } from './alexiaCrewRuntimeSystem.js';
 
 function makeActor() {
-  const state = { movement: { x: 0, y: 0 } };
+  const state = {
+    movement: { x: 0, y: 0 },
+    initialized: false,
+    disposed: false,
+    physicsResetY: null
+  };
   const actor = {
     group: { position: { x: 0, y: 8.91, z: 0 }, rotation: { y: 0 } },
     core: {
       snapshot: () => ({ movement: { ...state.movement } }),
       setMovement: (x, y) => { state.movement = { x, y }; }
     },
-    initialized: false,
-    disposed: false,
-    initialize() { this.initialized = true; },
+    physics: { reset(y) { state.physicsResetY = y; }, get resetY() { return state.physicsResetY; } },
+    get initialized() { return state.initialized; },
+    get disposed() { return state.disposed; },
+    initialize() { state.initialized = true; },
     update() {},
     getSnapshot() { return { movement: { ...state.movement } }; },
-    dispose() { this.disposed = true; }
+    dispose() { state.disposed = true; }
   };
   return actor;
 }
@@ -34,6 +40,7 @@ test('Runtime conecta o corpo independente da Alexia ao único núcleo de IA', (
   runtime.initialize(context);
 
   assert.equal(actor.initialized, true);
+  assert.equal(actor.physics.resetY, 8.91);
   assert.equal(context.alexiaCrew.id, 'character:alexia');
   assert.equal(boundController, context.alexiaCrew);
   assert.equal(context.alexiaCrew.getSnapshot().status, 'online');
@@ -79,6 +86,30 @@ test('desligamento libera o vínculo com a IA e o estado do ator', () => {
   assert.equal('alexiaCrew' in context, false);
 });
 
+test('Runtime acessa o kernel positrônico pelo userData do grupo sem alterar o ator congelado', () => {
+  const actor = makeActor();
+  let kernelCalls = 0;
+  actor.group.userData = {
+    positronicKernel: {
+      movementDelta(x, y, speed, deltaSeconds) {
+        kernelCalls += 1;
+        return [x * speed * deltaSeconds, -y * speed * deltaSeconds];
+      }
+    }
+  };
+  actor.dispose = () => {};
+  Object.freeze(actor);
+  const runtime = createAlexiaCrewRuntimeSystem({ getActor: () => actor, moveSpeed: 2 });
+  const context = {};
+  runtime.initialize(context);
+  context.alexiaCrew.move({ direction: 'forward', durationSeconds: 1 });
+  runtime.update(0.5);
+  assert.equal(kernelCalls, 1);
+  assert.equal(actor.group.position.z, -1);
+  runtime.shutdown(context);
+});
+
+
 test('a tripulante deixa de executar autonomia enquanto está sob controle do jogador', () => {
   const actor = makeActor();
   let playerControlled = true;
@@ -103,7 +134,6 @@ test('a tripulante deixa de executar autonomia enquanto está sob controle do jo
   assert.equal(updates, 1);
 });
 
-
 test('assumir controle manual cancela movimento autônomo sem sobrescrever o input do jogador', () => {
   const actor = makeActor();
   let playerControlled = false;
@@ -115,22 +145,24 @@ test('assumir controle manual cancela movimento autônomo sem sobrescrever o inp
   const context = {};
   runtime.initialize(context);
 
-  assert.equal(context.alexiaCrew.move({ direction: 'forward', durationSeconds: 2 }).accepted, true);
+  assert.equal(context.alexiaCrew.move({ direction: 'forward', durationSeconds: 1 }).accepted, true);
   runtime.update(0.25);
   assert.equal(actor.group.position.z, -0.5);
 
   playerControlled = true;
-  actor.core.setMovement(0.6, -0.4);
-  runtime.update(0.25);
-  assert.deepEqual(actor.core.snapshot().movement, { x: 0.6, y: -0.4 });
-  assert.equal(context.alexiaCrew.getSnapshot().moving, false);
-
-  const stopped = context.alexiaCrew.stop();
-  assert.equal(stopped.reason, 'player-control-active');
-  assert.deepEqual(actor.core.snapshot().movement, { x: 0.6, y: -0.4 });
+  assert.equal(context.alexiaCrew.getSnapshot().playerControlled, true);
+  actor.core.setMovement(1, 0);
+  runtime.update(0.5);
+  assert.deepEqual(actor.core.snapshot().movement, { x: 1, y: 0 });
+  assert.deepEqual(context.alexiaCrew.stop(), {
+    accepted: false,
+    reason: 'player-control-active',
+    moving: false
+  });
+  assert.deepEqual(actor.core.snapshot().movement, { x: 1, y: 0 });
 
   playerControlled = false;
   runtime.update(0.5);
   assert.equal(actor.group.position.z, -0.5);
-  assert.deepEqual(actor.core.snapshot().movement, { x: 0.6, y: -0.4 });
+  assert.deepEqual(actor.core.snapshot().movement, { x: 1, y: 0 });
 });
