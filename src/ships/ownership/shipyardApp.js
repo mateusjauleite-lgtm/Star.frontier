@@ -100,20 +100,29 @@ export function createShipyardApp({ container, state, persist = () => {} } = {})
     rim.position.set(-90, 25, -75);
     scene.add(rim);
 
-    if (isAurora) {
-      const original = createExplorationShip();
-      previewModel = original.visual;
-      previewModel.scale.setScalar(0.72);
-    } else {
-      previewModel = createProceduralShip({
-        THREE,
-        seed: ship.seed,
-        classId: ship.classId,
-        name: ship.name
-      });
+    try {
+      if (isAurora) {
+        const original = createExplorationShip();
+        previewModel = original.visual;
+        previewModel.scale.setScalar(0.72);
+      } else {
+        previewModel = createProceduralShip({
+          THREE,
+          seed: ship.seed,
+          classId: ship.classId,
+          name: ship.name
+        });
+      }
+      previewModel.rotation.y = -0.35;
+      scene.add(previewModel);
+    } catch (error) {
+      const note = document.createElement('p');
+      note.className = 'shipyard-preview-fallback';
+      note.textContent = 'Não foi possível montar esta visualização. Os dados da nave foram preservados.';
+      canvas.replaceWith(note);
+      stopPreview();
+      return;
     }
-    previewModel.rotation.y = -0.35;
-    scene.add(previewModel);
 
     const resize = () => {
       if (!renderer || !canvas.isConnected) return;
