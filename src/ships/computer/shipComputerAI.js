@@ -19,6 +19,40 @@ function normalizeText(value) {
     .trim();
 }
 
+
+function socialResponse(command, sequence = 0) {
+  const choose = values => values[sequence % values.length];
+  if (/^(oi|ola|e ai|bom dia|boa tarde|boa noite|opa|ola alexia|oi alexia)$/.test(command)) {
+    return { intent: 'greeting', response: choose([
+      'Olá. Estou aqui e acompanhando os sistemas da Aurora-7. Como você está?',
+      'Oi. Alexia online. Quer conversar um pouco ou seguimos com alguma atividade?',
+      'Boa observação: uma conversa também é uma boa forma de manter contato com a tripulação. Como está seu dia?'
+    ]) };
+  }
+  if (/\b(tudo bem|como voce esta|como vai voce|esta tudo bem|como se sente)\b/.test(command)) {
+    return { intent: 'social-check-in', response: choose([
+      'Estou operacional e pronta para ajudar. Não tenho sentimentos humanos, mas consigo reconhecer o contexto da conversa. E você, como está?',
+      'Meus sistemas estão estáveis. Obrigada por perguntar. Como você está hoje?',
+      'Tudo funcionando dentro dos parâmetros. E quanto a você?'
+    ]) };
+  }
+  if (/\b(obrigado|obrigada|valeu|agradeco|agradecido)\b/.test(command)) {
+    return { intent: 'gratitude', response: choose([
+      'Por nada. Fico à disposição para continuarmos.',
+      'Disponha. Foi útil poder ajudar.',
+      'Recebido. É bom saber que a resposta foi útil.'
+    ]) };
+  }
+  if (/^(tchau|ate mais|ate logo|vou indo|boa noite alexia|ate daqui a pouco)$/.test(command)) {
+    return { intent: 'farewell', response: choose([
+      'Até mais. Permanecerei disponível no Ship Computer.',
+      'Até daqui a pouco. Cuide-se.',
+      'Entendido. Estarei por aqui quando voltar.'
+    ]) };
+  }
+  return null;
+}
+
 function tokenize(value) {
   return [...new Set(normalizeText(value).split(' ').filter(token => token.length > 2))];
 }
@@ -254,6 +288,9 @@ export function createShipComputerAI({
     if (!command) {
       return { ok: true, intent: 'greeting', response: `À disposição. Sou ${aiName}, integrada ao Ship Computer. Pode escrever uma consulta ou solicitar uma verificação.` };
     }
+    const social = socialResponse(command, Math.floor(database.messages.length / 2));
+    if (social) return { ok: true, ...social };
+
     if (/\b(ajuda|o que voce faz|comandos|capacidades)\b/.test(command)) {
       return {
         ok: true,
