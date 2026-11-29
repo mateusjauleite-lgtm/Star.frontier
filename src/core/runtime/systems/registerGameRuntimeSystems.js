@@ -4,6 +4,7 @@ import { saveState } from '../../storage.js';
 import { createEntityRuntimeSystem } from './entitySystem.js';
 import { createCharacterRuntimeSystem } from './characterSystem.js';
 import { createCharacterRosterRuntimeSystem } from './characterRosterSystem.js';
+import { createCharacterActorRuntimeSystem } from './characterActorRuntimeSystem.js';
 import { createWorldRuntimeSystem } from './worldSystem.js';
 import { createShipComputerRuntimeSystem } from './shipComputerSystem.js';
 import { createShipManagementTerminalRuntimeSystem } from '../../../ships/computer/managementTerminal/managementTerminalController.js';
@@ -29,6 +30,8 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
     entityManager = new EntityManager(),
     character,
     characterManager,
+    characterActors = null,
+    isAlexiaPlayerControlled = () => false,
     onCharacterProfileChange = () => {},
     world,
     shipComputer,
@@ -65,6 +68,7 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
     manager: characterManager,
     onProfileChange: onCharacterProfileChange
   }));
+  if (characterActors) runtime.registerSystem('character-actors', createCharacterActorRuntimeSystem(characterActors));
   runtime.registerSystem('world', createWorldRuntimeSystem(world));
   const shipComputerRuntime = shipComputer && typeof shipComputer.registerSystems === 'function'
     ? { ...shipComputer, onboardAI: shipComputer.onboardAI || null, registerSystems: () => shipComputer.registerSystems(deflector) }
@@ -72,6 +76,7 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
   runtime.registerSystem('ship-computer', createShipComputerRuntimeSystem(shipComputerRuntime));
   runtime.registerSystem('alexia-crew', createAlexiaCrewRuntimeSystem({
     getActor: getAlexiaCharacter,
+    isPlayerControlled: isAlexiaPlayerControlled,
     onControllerReady: onAlexiaCrewReady
   }));
   if (shipManagementTerminal) {
