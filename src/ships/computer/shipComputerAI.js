@@ -4,7 +4,7 @@ const DATABASE_VERSION = 3;
 const REPAIR_COMMAND_PREFIXES = ['repair', 'restore', 'reconcile'];
 const HISTORY_LIMIT = 300;
 const KNOWLEDGE_LIMIT = 500;
-const MEMORY_LIMIT_PER_BRANCH = 600;
+const MEMORY_LIMIT_PER_BRANCH = 400;
 const SHARED_MEMORY_LIMIT = 300;
 const MEMORY_BRANCHES = Object.freeze([
   'reasoning', 'perception', 'learning', 'planning', 'navigation',
@@ -261,7 +261,7 @@ export function createShipComputerAI({
   function indexMemoryEntry(branch, entry) {
     const branchHash = stableHash(branch);
     const recordHash = stableHash(entry.id);
-    for (const token of tokenize([entry.content, ...(entry.tags || [])].join(' '))) {
+    for (const token of tokenize([entry.content, ...(entry.tags || [])].join(' ')).slice(0, 48)) {
       memoryIndex.memoryIndexAdd(branchHash, recordHash, stableHash(token));
     }
   }
@@ -324,8 +324,10 @@ export function createShipComputerAI({
     };
     const collection = database.branchMemories[branch];
     collection.push(entry);
-    if (collection.length > MEMORY_LIMIT_PER_BRANCH) collection.splice(0, collection.length - MEMORY_LIMIT_PER_BRANCH);
-    indexMemoryEntry(branch, entry);
+    const evicted = collection.length > MEMORY_LIMIT_PER_BRANCH;
+    if (evicted) collection.splice(0, collection.length - MEMORY_LIMIT_PER_BRANCH);
+    if (evicted) rebuildMemoryIndex();
+    else indexMemoryEntry(branch, entry);
     persist();
     return { accepted: true, entry: clone(entry) };
   }
@@ -342,10 +344,10 @@ export function createShipComputerAI({
       sharedAt: new Date().toISOString()
     };
     database.sharedMemories.push(shared);
-    if (database.sharedMemories.length > SHARED_MEMORY_LIMIT) {
-      database.sharedMemories.splice(0, database.sharedMemories.length - SHARED_MEMORY_LIMIT);
-    }
-    indexMemoryEntry('shared', shared);
+    const evicted = database.sharedMemories.length > SHARED_MEMORY_LIMIT;
+    if (evicted) database.sharedMemories.splice(0, database.sharedMemories.length - SHARED_MEMORY_LIMIT);
+    if (evicted) rebuildMemoryIndex();
+    else indexMemoryEntry('shared', shared);
     persist();
     return { accepted: true, entry: clone(shared) };
   }
