@@ -305,7 +305,9 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
       button.classList.toggle('active', button.dataset.auroraView === currentView);
     });
     nav.querySelectorAll('[data-panel]').forEach(button => {
-      button.classList.toggle('active', currentView === 'app:' + button.dataset.panel);
+      const active = currentView === 'app:' + button.dataset.panel ||
+        (currentView === 'ships' && button.dataset.panel === 'ships');
+      button.classList.toggle('active', active);
     });
   }
 
