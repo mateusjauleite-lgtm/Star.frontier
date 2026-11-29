@@ -181,12 +181,12 @@ export function createShipyardApp({ container, state, persist = () => {}, onConf
       '<section class="shipyard-layout"><aside class="shipyard-fleet">' +
       '<div class="shipyard-section-heading"><div><span class="aurora-eyebrow">REGISTRO DE PROPRIEDADE</span><h2>Minhas naves</h2></div><span class="aurora-chip">' + snapshot.ships.length + ' NAVES</span></div>' +
       '<div class="shipyard-fleet-list">' + shipCards + '</div>' +
-      '<section class="shipyard-create-card"><span class="aurora-eyebrow">ESTALEIRO</span><h3>Personalizar nave</h3>' +
-      '<p>Toque no modelo 3D para abrir o ambiente exclusivo de edição. A geração de novas naves também fica dentro do editor.</p>' +
-      '<button class="aurora-action-button" type="button" data-shipyard-open-editor ' + (selected.editable ? '' : 'disabled') + '>' + (selected.editable ? 'ABRIR EDITOR 3D' : 'MODELO ORIGINAL PROTEGIDO') + '</button>' +
-      '<small>' + (selected.editable ? 'As dimensões e o formato do casco serão salvos automaticamente.' : 'A Aurora-7 mantém seu modelo original protegido contra alterações.') + '</small></section></aside>' +
+      '<section class="shipyard-create-card"><span class="aurora-eyebrow">ESTALEIRO</span><h3>Criação e edição</h3>' +
+      '<p>Crie uma nave nova ou personalize um projeto existente em um ambiente exclusivo de edição 3D. A Aurora-7 permanece protegida.</p>' +
+      '<button class="aurora-action-button" type="button" data-shipyard-open-editor>' + (selected.editable ? 'EDITAR NAVE SELECIONADA' : 'CRIAR NOVA NAVE') + '</button>' +
+      '<small>' + (selected.editable ? 'As alterações são salvas automaticamente neste projeto.' : 'Uma nova nave será criada para este personagem e aberta no editor.') + '</small></section></aside>' +
       '<section class="shipyard-detail"><div class="shipyard-preview-wrap">' +
-      '<div class="shipyard-preview-top"><span class="aurora-eyebrow">VISUALIZAÇÃO 3D · TOQUE PARA EDITAR</span><span class="aurora-chip">' + (selected.kind === 'historical' ? 'MODELO ORIGINAL' : 'GERAÇÃO PROCEDURAL') + '</span></div>' +
+      '<div class="shipyard-preview-top"><span class="aurora-eyebrow">VISUALIZAÇÃO 3D</span><span class="aurora-chip">' + (selected.kind === 'historical' ? 'MODELO ORIGINAL' : 'GERAÇÃO PROCEDURAL') + '</span></div>' +
       '<canvas id="shipyard-preview-canvas" aria-label="Toque para abrir o editor tridimensional da nave selecionada" style="cursor:' + (selected.editable ? 'pointer' : 'default') + '"></canvas>' +
       '<div class="shipyard-preview-caption"><b>' + escapeHtml(selected.name) + '</b><span>' + escapeHtml(CLASS_LABELS[selected.classId] || 'Nave histórica') + ' · ' + (selected.editable ? 'EDIÇÃO DISPONÍVEL' : 'EDIÇÃO PROTEGIDA') + '</span></div></div>' +
       '<div class="shipyard-detail-card"><div class="shipyard-section-heading"><div><span class="aurora-eyebrow">CONFIRMAÇÃO DO PERSONAGEM</span><h2>' + escapeHtml(selected.name) + '</h2></div><span class="aurora-chip">' + (selected.editable ? 'PERSONALIZÁVEL' : 'ORIGINAL') + '</span></div>' +
@@ -209,8 +209,14 @@ export function createShipyardApp({ container, state, persist = () => {}, onConf
     });
 
     const openEditor = () => {
-      const ship = ownership.getSnapshot().ships.find(item => item.id === pendingShipId);
-      if (!ship?.editable) return;
+      let ship = ownership.getSnapshot().ships.find(item => item.id === pendingShipId);
+      if (!ship) return;
+      if (!ship.editable) {
+        const created = ownership.createShip({ classId: 'scout', select: false });
+        if (!created.ok) return;
+        ship = created.ship;
+        pendingShipId = ship.id;
+      }
       editor.open(ship);
     };
     container.querySelector('[data-shipyard-open-editor]')?.addEventListener('click', openEditor);
