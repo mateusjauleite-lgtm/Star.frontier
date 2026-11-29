@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+      - feature/character-inventory-profiles
+      - feature/alexia-embodied-awareness
       - feature/landing-autopilot-throttle-toggle
       - feature/lunar-world-core-2026-11-23
       - feature/planetary-transport-terrain-reference-cores
@@ -39,11 +41,9 @@ on:
       - feature/central-physical-scale-2026-11-22
       - feature/earth-scale-mineral-field-labels-2026-11-22
       - feature/aurora-propulsion-warp-nacelle-interiors
-      - feature/alexia-embodied-awareness
-      - feature/character-inventory-profiles
-      - feature/entity-registry-session-isolation-nameplates
   pull_request:
     branches:
+      - feature/alexia-positronic-gameplay
       - feature/alexia-chat-core
       - feature/core-runtime-foundation
       - feature/refinery-core-energy-final-validation
@@ -66,7 +66,6 @@ on:
       - feature/central-physical-scale-2026-11-22
       - feat/earth-global-gravity-rotation
       - feature/lunar-world-core-2026-11-23
-      - feature/alexia-embodied-awareness
   workflow_dispatch:
 
 permissions:
@@ -157,6 +156,8 @@ jobs:
 
       - name: Compile C++ core Runtime to WebAssembly
         run: npm run build:runtime:wasm --if-present
+      - name: Compile Alexia positronic movement kernel to WebAssembly
+        run: npm run build:positronic:wasm
 
       - name: Run project tests
         run: npm test --if-present

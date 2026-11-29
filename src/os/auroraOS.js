@@ -100,9 +100,6 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
           const selected = profile.id === activeId;
           const companion = profile.kind === 'companion';
           const alexiaCoreLinked = profile.id === 'alexia-crew';
-          const savedSession = profile.data?.session;
-          const savedCameraMode = savedSession?.camera?.mode === 'first-person' ? '1ª PESSOA' : '3ª PESSOA';
-          const hasPersonalInventory = Array.isArray(profile.data?.inventory?.items);
           const coreId = profile.data?.coreId || profile.data?.identity || 'character-core:' + profile.id;
           const positronic = profile.data?.coreType === 'positronic' || profile.data?.identity === 'alexia-ai' || profile.data?.runtimeRole === 'shipboard-ai';
           const memoryBranchCount = Array.isArray(profile.data?.memoryBranchIds)
@@ -110,6 +107,9 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
             : positronic ? 10 : 0;
           const entityId = profile.id === 'player-primary' ? 'character:player'
             : profile.id === 'alexia-crew' ? 'character:alexia' : 'character:' + profile.id;
+          const savedSession = profile.data?.session;
+          const savedCameraMode = savedSession?.camera?.mode === 'first-person' ? '1ª PESSOA' : '3ª PESSOA';
+          const hasPersonalInventory = Array.isArray(profile.data?.inventory?.items);
           return `
             <article class="aurora-character-card${selected ? ' is-selected' : ''}">
               <div class="aurora-character-avatar">${companion ? '✦' : '◉'}</div>
