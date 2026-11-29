@@ -95,8 +95,9 @@ export function createShipOwnershipManager({
   }
 
   function commit() {
+    const snapshot = getSnapshot();
     persist();
-    return getSnapshot();
+    return snapshot;
   }
 
   function getSnapshot() {
