@@ -224,6 +224,7 @@ let characterCameraMode = 'third-person';
 let characterCameraInitialized = false;
 let characterModel = null;
 let alexiaCharacter = null;
+let alexiaCrewController = null;
 let alexiaInteractionMenu = null;
 let nearbyAlexiaInteraction = false;
 let alexiaFollowing = false;
@@ -1099,6 +1100,7 @@ async function startGame() {
         memoryManager: memoryManagerSystem,
         audioManager,
         getAlexiaCharacter: () => alexiaCharacter,
+        onAlexiaCrewReady: controller => { alexiaCrewController = controller; },
         shipManagementTerminal,
         onDeflectorCreated: deflectorRuntime => { window.__starFrontierDeflectorRuntime = deflectorRuntime; },
         readDeflectorInputs: () => {
@@ -1559,7 +1561,32 @@ async function init3D() {
   alexiaInteractionMenu = alexiaCharacter ? createCharacterInteractionMenu({
     root: document.body, camera, actor: alexiaCharacter.group,
     onConfirm: action => {
-      if (action === 'follow') {
+      if (action === 'power-on') {
+        const result = alexiaCrewController?.powerOn?.();
+        if (result?.ok) {
+          alexiaInteractionMenu?.setPowered?.(true);
+          const faults = result.report?.findings?.length || 0;
+          toast(faults
+            ? `Alexia operacional com ${faults} aviso(s) no autodiagnóstico.`
+            : 'Alexia ligada. Consciência restaurada e autodiagnóstico aprovado.');
+        } else {
+          alexiaInteractionMenu?.setPowered?.(false);
+          toast(`Inicialização da Alexia interrompida: ${result?.reason || 'núcleo indisponível'}.`);
+        }
+      } else if (action === 'power-off') {
+        const result = alexiaCrewController?.powerOff?.();
+        alexiaFollowing = false;
+        alexiaCharacter?.core?.setMovement?.(0, 0);
+        alexiaInteractionMenu?.setFollowing?.(false);
+        alexiaInteractionMenu?.setPowered?.(false);
+        toast(result?.ok
+          ? 'Alexia desligada. Continuidade operacional salva.'
+          : 'O desligamento encontrou uma falha. Consulte o diagnóstico.');
+      } else if (action === 'follow') {
+        if (!alexiaCrewController?.isOnline?.()) {
+          toast('Ligue a Alexia antes de solicitar acompanhamento.');
+          return;
+        }
         alexiaFollowing = true;
         alexiaInteractionMenu?.setFollowing?.(true);
         toast('Alexia vai acompanhar você.');
@@ -1573,7 +1600,7 @@ async function init3D() {
   }) : null;
   nearbyAlexiaInteraction = false;
   alexiaFollowing = false;
-  alexiaCharacter?.initialize?.();
+  alexiaInteractionMenu?.setPowered?.(alexiaCrewController?.isOnline?.() === true);
 
   shipManagementHologram?.dispose?.();
   shipManagementHologram = createShipManagementHologram({
@@ -2224,13 +2251,16 @@ function updateAlexiaInteraction(dt = 0) {
   const distanceSquared = characterModel.group.position.distanceToSquared(alexiaCharacter.group.position);
   const available = distanceSquared <= 3.6 * 3.6;
   nearbyAlexiaInteraction = available;
-  if (alexiaFollowing) {
+  if (alexiaFollowing && alexiaCrewController?.isOnline?.()) {
     const from = alexiaCharacter.group.position, target = characterModel.group.position;
     const dx = target.x - from.x, dz = target.z - from.z, distance = Math.hypot(dx, dz);
     if (distance > 1.45) {
-      const step = Math.min(distance - 1.35, 2.25 * Math.max(0, dt));
-      const nextX = from.x + dx / distance * step;
-      const nextZ = from.z + dz / distance * step;
+      const followDelta = Math.min(Math.max(0, dt), (distance - 1.35) / 2.25);
+      const displacement = alexiaCharacter.group.userData?.positronicKernel?.movementDelta?.(
+        dx / distance, -dz / distance, 2.25, followDelta
+      ) || [dx / distance * 2.25 * followDelta, dz / distance * 2.25 * followDelta];
+      const nextX = from.x + displacement[0];
+      const nextZ = from.z + displacement[1];
       const previousX = from.x, previousZ = from.z;
       from.x = nextX;
       if (isCharacterPositionBlocked(from, 0) || !isCharacterInsideDeck(from, 0)) from.x = previousX;
