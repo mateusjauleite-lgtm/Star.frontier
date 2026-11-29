@@ -717,15 +717,34 @@ function applyGraphicsSettings() {
   return profile;
 }
 
+function setPauseView(view) {
+  const panels = {
+    overview: 'pause-overview-panel',
+    settings: 'pause-settings-panel',
+    memory: 'pause-memory-panel'
+  };
+  for (const [key, id] of Object.entries(panels)) {
+    $(id)?.classList.toggle('hidden', key !== view);
+  }
+  const activeButton = {
+    overview: 'pause-overview-btn',
+    settings: 'pause-settings-btn',
+    memory: 'pause-memory-btn'
+  }[view];
+  document.querySelectorAll('#pause-menu-actions .pause-nav-link').forEach(button => {
+    const selected = button.id === activeButton;
+    button.classList.toggle('is-selected', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  });
+}
+
 $('pause-settings-btn')?.addEventListener('click', () => {
   syncPauseSettingsControls();
-  $('pause-menu-actions')?.classList.add('hidden');
-  $('pause-settings-panel')?.classList.remove('hidden');
+  setPauseView('settings');
 });
 
 $('pause-settings-back-btn')?.addEventListener('click', () => {
-  $('pause-settings-panel')?.classList.add('hidden');
-  $('pause-menu-actions')?.classList.remove('hidden');
+  setPauseView('overview');
 });
 
 document.addEventListener('change', event => {

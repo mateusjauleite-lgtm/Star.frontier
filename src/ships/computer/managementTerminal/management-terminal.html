@@ -8,14 +8,15 @@
   <section class="management-os" data-management-interaction hidden aria-label="Sistema operacional do computador da nave">
     <header class="management-os-topbar">
       <div class="management-os-brand"><span class="management-os-mark">A7</span><b>AURORA OS</b><small>SHIP COMPUTER</small></div>
-      <div class="management-os-top-center"><span class="management-live-dot"></span> REDE INTERNA DA NAVE <i>/</i> ESTAÇÃO DE COMANDO</div>
+      <div class="management-os-top-center"><span class="management-live-dot"></span> SHIP COMPUTER <i>/</i> ESTAÇÃO DE COMANDO</div>
       <div class="management-os-top-actions"><span data-management-status data-state="standby">OFFLINE</span><button type="button" data-management-close aria-label="Fechar estação">FECHAR ×</button></div>
     </header>
 
     <div class="management-os-body">
       <aside class="management-sidebar">
         <div class="management-sidebar-heading">APLICATIVOS</div>
-        <button type="button" class="management-app-link is-selected" data-management-module="navigation" data-system-id="navigation" aria-pressed="true"><span class="management-app-icon">⌖</span><span>Navegação<small data-module-state>PREPARADO</small></span></button>
+        <button type="button" class="management-app-link is-selected" data-management-module="overview" aria-pressed="true"><span class="management-app-icon">▦</span><span>Visão geral<small>ESTADO DA NAVE</small></span></button>
+        <button type="button" class="management-app-link" data-management-module="navigation" data-system-id="navigation" aria-pressed="false"><span class="management-app-icon">⌖</span><span>Navegação<small data-module-state>PREPARADO</small></span></button>
         <button type="button" class="management-app-link" data-management-module="tactical" data-system-id="sensors" aria-pressed="false"><span class="management-app-icon">◎</span><span>Sensores e tático<small data-module-state>PREPARADO</small></span></button>
         <button type="button" class="management-app-link" data-management-module="weapons" data-system-id="weapons" aria-pressed="false"><span class="management-app-icon">✣</span><span>Arsenal<small data-module-state>PREPARADO</small></span></button>
         <button type="button" class="management-app-link" data-management-module="engineering" data-system-id="power" aria-pressed="false"><span class="management-app-icon">ϟ</span><span>Energia do núcleo<small data-module-state>PREPARADO</small></span></button>
@@ -32,12 +33,12 @@
 
       <main class="management-desktop">
         <div class="management-desktop-heading">
-          <div><span class="management-os-eyebrow">CENTRAL DE OPERAÇÕES / DECK 01</span><h2>Visão geral da nave</h2><p>Gerenciamento integrado dos sistemas e subsistemas de bordo.</p></div>
+          <div><span class="management-os-eyebrow">CENTRAL DE OPERAÇÕES / DECK 01</span><h2 data-management-page-title>Visão geral da nave</h2><p data-management-page-description>Gerenciamento integrado dos sistemas e subsistemas de bordo.</p></div>
           <div class="management-session-chip"><span class="management-live-dot"></span> SESSÃO LOCAL</div>
         </div>
 
         <div class="management-workspace">
-          <section class="management-window management-overview-window">
+          <section class="management-window management-overview-window" data-management-overview>
             <header class="management-window-title"><span class="management-window-app-icon">▦</span><b>PAINEL DO SISTEMA</b><span class="management-window-controls">— □</span></header>
             <div class="management-overview-grid">
               <article class="management-info-card"><small>COMPUTADOR CENTRAL</small><b data-management-central-state>EM ESPERA</b><span>Estado de conexão</span></article>
@@ -47,7 +48,7 @@
             <div class="management-system-summary"><div class="management-section-label">ESTADO DOS SISTEMAS</div><div data-management-system-list class="management-system-list"><span>Carregando telemetria da nave…</span></div></div>
           </section>
 
-          <section class="management-window management-active-window">
+          <section class="management-window management-active-window" data-management-active hidden>
             <header class="management-window-title"><span class="management-window-app-icon">▣</span><b data-management-detail-title>NAVEGAÇÃO</b><span class="management-window-controls">— □</span></header>
             <div class="management-active-content">
               <div class="management-active-heading"><div><span class="management-os-eyebrow">APLICATIVO SELECIONADO</span><h3 data-management-detail-heading>Navegação</h3></div><span data-management-detail-state data-state="standby">AGUARDANDO</span></div>
@@ -84,10 +85,7 @@
           </section>
         </div>
 
-        <div class="management-desktop-shortcuts">
-          <span><i>⌖</i> Navegação</span><span><i>◎</i> Sensores</span><span><i>ϟ</i> Energia do núcleo</span><span><i>▤</i> Diagnóstico</span>
-        </div>
-      </main>
+              </main>
     </div>
 
     <footer class="management-taskbar">
