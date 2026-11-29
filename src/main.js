@@ -1150,8 +1150,8 @@ async function startGame() {
               health: snapshot.health,
               stamina: snapshot.stamina,
               grounded: snapshot.grounded,
-              inWorldFrame: activeCharacterProfileId === 'alexia-crew' ? false : characterInWorldFrame,
-              worldVelocity: activeCharacterProfileId !== 'alexia-crew' && characterInWorldFrame
+              inWorldFrame: characterInWorldFrame,
+              worldVelocity: characterInWorldFrame
                 ? { x: characterWorldVelocity.x, y: characterWorldVelocity.y, z: characterWorldVelocity.z }
                 : null,
               camera: {
@@ -1178,11 +1178,11 @@ async function startGame() {
             if (session.worldVelocity && [session.worldVelocity.x, session.worldVelocity.y, session.worldVelocity.z].every(Number.isFinite)) {
               characterWorldVelocity.set(session.worldVelocity.x, session.worldVelocity.y, session.worldVelocity.z);
             }
-            if (session.inWorldFrame && actor !== alexiaCharacter && scene && actor.group.parent !== scene) {
-              scene.attach(actor.group);
-            } else if (!session.inWorldFrame && actor !== alexiaCharacter && shipVisual &&
-                actor.group.parent !== shipVisual && !characterDeckFrame) {
-              shipVisual.attach(actor.group);
+            if (session.inWorldFrame && scene && actor.group.parent !== scene) {
+              if (earthReferenceFrames) earthReferenceFrames.attachToGlobal(actor.group);
+              else scene.attach(actor.group);
+            } else if (!session.inWorldFrame && characterDeckFrame && actor.group.parent !== characterDeckFrame) {
+              characterDeckFrame.attach(actor.group);
             }
           },
           onDeactivate: actor => {
@@ -1213,30 +1213,19 @@ async function startGame() {
             characterPhysics = actor.physics;
             activeCharacterProfileId = profile.id;
             characterEquipment.setActiveProfile(profile);
-            if (profile.id === 'alexia-crew') {
-              characterInWorldFrame = false;
-              characterWorldGrounded = true;
-              characterWorldVelocity.set(0, 0, 0);
+            const session = profile.data?.session;
+            characterInWorldFrame = Boolean(session?.inWorldFrame);
+            characterWorldGrounded = typeof session?.grounded === 'boolean'
+              ? session.grounded
+              : !characterInWorldFrame;
+            const savedVelocity = session?.worldVelocity;
+            if (savedVelocity && [savedVelocity.x, savedVelocity.y, savedVelocity.z].every(Number.isFinite)) {
+              characterWorldVelocity.set(savedVelocity.x, savedVelocity.y, savedVelocity.z);
             } else {
-              characterInWorldFrame = profile.data?.session
-                ? Boolean(profile.data.session.inWorldFrame)
-                : (previousProfile ? (previousProfile.id === 'alexia-crew' ? false : characterInWorldFrame) : false);
-              characterWorldGrounded = profile.data?.session
-                ? Boolean(profile.data.session.grounded ?? true)
-                : (previousProfile ? characterWorldGrounded : true);
-              if (profile.data?.session) {
-                const velocity = profile.data.session.worldVelocity;
-                if (velocity && [velocity.x, velocity.y, velocity.z].every(Number.isFinite)) {
-                  characterWorldVelocity.set(velocity.x, velocity.y, velocity.z);
-                } else {
-                  characterWorldVelocity.set(0, 0, 0);
-                }
-              } else if (!previousProfile) {
-                characterWorldVelocity.set(0, 0, 0);
-              }
-              if (!characterInWorldFrame && characterDeckFrame && actor.group.parent !== characterDeckFrame) {
-                characterDeckFrame.attach(actor.group);
-              }
+              characterWorldVelocity.set(0, 0, 0);
+            }
+            if (!characterInWorldFrame && characterDeckFrame && actor.group.parent !== characterDeckFrame) {
+              characterDeckFrame.attach(actor.group);
             }
             characterYaw = actor.group?.rotation?.y ?? characterYaw;
             const cameraSession = profile.data?.session?.camera;
@@ -1433,7 +1422,20 @@ async function startGame() {
     characterDeckFrame.matrix.copy(shipVisual.matrixWorld);
     characterDeckFrame.matrixWorldNeedsUpdate = true;
     characterDeckFrame.updateMatrixWorld(true);
-    if (characterModel?.group && !characterInWorldFrame) characterDeckFrame.attach(characterModel.group);
+    const characterProfiles = getCharacterManager().list();
+    const profileById = new Map(characterProfiles.map(profile => [profile.id, profile]));
+    const physicalActors = [
+      ['player-primary', playerCharacterModel],
+      ['alexia-crew', alexiaCharacter],
+      ...[...runtimeCharacterActors.entries()]
+    ];
+    for (const [profileId, actor] of physicalActors) {
+      const group = actor?.group;
+      const session = profileById.get(profileId)?.data?.session;
+      if (group && !session?.inWorldFrame && group.parent !== characterDeckFrame) {
+        characterDeckFrame.attach(group);
+      }
+    }
     characterEquipment.initialize();
 
     startupStage = 'integração do personagem e HUD';
