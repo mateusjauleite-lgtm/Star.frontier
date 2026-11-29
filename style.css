@@ -2819,3 +2819,12 @@ body * {
 
 
 /* Ship Computer e AURORA OS: áreas de rolagem independentes e layout mobile. */
+
+/* Correções de cascata: o menu permanece realmente de ponta a ponta em celulares. */
+#game-menu-modal{padding:0!important;margin:0!important;inset:0!important;width:100vw;height:100dvh;max-width:none}
+#game-menu-modal .pause-os{width:100%;height:100%;max-width:none;border:0;border-radius:0}
+#game-menu-modal .pause-memory-panel{display:flex;flex-direction:column;align-items:stretch;gap:14px;width:100%;text-align:left}
+#game-menu-modal .pause-memory-panel.hidden{display:none!important}
+#game-menu-modal .pause-memory-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#game-menu-modal .pause-memory-back-button{width:auto}
+@media(max-width:520px){#game-menu-modal{padding:0!important}.pause-memory-grid{gap:6px}.pause-memory-grid>div{padding:7px}.pause-memory-grid b{font-size:11px}}
