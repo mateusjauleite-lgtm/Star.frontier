@@ -115,7 +115,7 @@ test('diagnósticos e transições não são interrompidos por exceções de mó
 
   const result = controller.powerOn();
   assert.equal(result.ok, false);
-  assert.equal(controller.snapshot().diagnostics.finding, undefined);
+  assert.equal(controller.snapshot().diagnostics.findings[0].id, 'core-integrity');
   assert.ok(states.includes('diagnosing'));
   assert.equal(controller.snapshot().state, 'fault');
 });
