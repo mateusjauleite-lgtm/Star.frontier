@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 export const JAU_BT01 = Object.freeze({ latitude: -22.2964, longitude: -48.5570 });
 export const DEFAULT_RADIUS_METERS = 700;
@@ -96,8 +97,9 @@ export async function buildJauOsmAsset({ outputPath = 'public/data/osm/jau-bt01.
   return { outputPath: target, featureCount: asset.featureCount, bbox: asset.bbox };
 }
 
-if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
-  buildJauOsmAsset().then(result => {
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const radiusMeters = Number(process.env.OSM_RADIUS_METERS) || DEFAULT_RADIUS_METERS;
+  buildJauOsmAsset({ radiusMeters }).then(result => {
     console.log(`OSM Jaú gerado: ${result.featureCount} elementos em ${result.outputPath}`);
   }).catch(error => {
     console.error(error);
