@@ -379,7 +379,7 @@ load();
 state.settings ||= {};
 state.settings.quality = normalizeGraphicsQuality(state.settings.quality);
 state.settings.simulationTimeScale ??= 1;
-state.ship = 'Nave exploradora';
+// A nave selecionada é restaurada pelo registro de frota do personagem.
 
 /* UTILITÁRIOS */
 
@@ -837,6 +837,8 @@ let activeDeckIndex = 0;
 let shipYaw;
 let shipPitch;
 let shipVisual;
+let shipRuntimeLocator = null;
+let locateFleetShip = null;
 let shipLandingGear;
 let shipLandingGearContactPoints = [];
 
@@ -1389,6 +1391,8 @@ async function init3D() {
     shipYaw,
     shipPitch,
     shipVisual,
+    shipRuntimeLocator,
+    locateFleetShip,
     engineFlames,
     engineLights,
     maneuveringFlames,
@@ -1410,6 +1414,20 @@ async function init3D() {
 
   applyGraphicsSettings();
   planetaryTransportCore = world.planetaryTransportCore;
+
+  // Resolve the character's selected persistent ship ID into this Runtime session.
+  // This locates/loads its model without silently replacing the current flight vehicle.
+  const selectedFleetOwner = String(state.shipOwnerId || state.user || 'local-player');
+  const selectedFleet = state.shipFleets?.[selectedFleetOwner];
+  const selectedFleetShip = selectedFleet?.ships?.find(item => item.id === selectedFleet.selectedShipId);
+  if (selectedFleetShip && selectedFleetShip.id !== 'aurora-7') {
+    const runtimeEntry = locateFleetShip?.(selectedFleetShip);
+    if (runtimeEntry) {
+      document.dispatchEvent(new CustomEvent('starfrontier:ship-runtime-located', {
+        detail: { shipId: selectedFleetShip.id, runtimeId: runtimeEntry.runtimeId }
+      }));
+    }
+  }
   terrestrialTransportBase = world.terrestrialTransportBase;
   planetaryTransportTerminal?.destroy?.();
   terrestrialTransportTerminal?.destroy?.();

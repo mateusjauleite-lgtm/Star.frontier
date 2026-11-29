@@ -98,8 +98,7 @@ export function loadState() {
     delete state.warpDriveCharge;
     delete state.nitro;
     delete state.nitroButton;
-    // A nave ativa atual substitui o identificador antigo salvo localmente.
-    state.ship = 'Nave exploradora';
+    // A nave selecionada e a frota são dados persistentes do personagem.
     state.settings = {
       quality: 'Média',
       music: 40,

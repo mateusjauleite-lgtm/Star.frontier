@@ -1,4 +1,8 @@
+import * as THREE from 'three';
 import { audioManager } from '../systems/audioManager.js';
+import { state } from '../core/state.js';
+import { saveState } from '../core/storage.js';
+import { createShipyardApp } from '../ships/ownership/shipyardApp.js';
 
 const STYLE_ID = 'aurora-os-styles';
 const VIEW_ID = 'aurora-os-view';
@@ -7,7 +11,7 @@ const APP_ITEMS = [
   { id: 'play', icon: '🚀', title: 'Hangar orbital', detail: 'Iniciar missão e acessar a nave' },
   { id: 'story', icon: '✦', title: 'História', detail: 'Campanha e registros narrativos' },
   { id: 'character', icon: '◉', title: 'Personagem', detail: 'Perfil do explorador' },
-  { id: 'ships', icon: '▱', title: 'Naves', detail: 'Nave e equipamentos' },
+  { id: 'ships', icon: '▱', title: 'Naves', detail: 'Frota pessoal, posse e edição de naves' },
   { id: 'lighting', icon: '☼', title: 'Iluminação', detail: 'Controle das luzes dos quatro decks' },
   { id: 'shop', icon: '◇', title: 'Loja', detail: 'Equipamentos e recursos' },
   { id: 'settings', icon: '⚙', title: 'Configurações', detail: 'Gráficos e controles' }
@@ -33,12 +37,14 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
   buildView(documentRef, panel);
 
   const view = documentRef.getElementById(VIEW_ID);
+  const shipyard = view ? createShipyardApp({ container: view, state, persist: saveState, onConfirm: () => openLegacyApp('play') }) : null;
   let currentView = 'home';
   let destroyed = false;
   let meterFrame = null;
 
   function showHome() {
     stopMeterAnimation();
+    shipyard?.hide();
     currentView = 'home';
     menu.classList.add('aurora-os-active');
     menu.classList.remove('aurora-legacy-app');
@@ -47,6 +53,7 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
   }
 
   function showAudio() {
+    shipyard?.hide();
     currentView = 'audio';
     menu.classList.add('aurora-os-active');
     menu.classList.remove('aurora-legacy-app');
@@ -57,6 +64,7 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
 
   function showLighting() {
     stopMeterAnimation();
+    shipyard?.hide();
     currentView = 'lighting';
     menu.classList.add('aurora-os-active');
     menu.classList.remove('aurora-legacy-app');
@@ -269,7 +277,21 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
     if (event.detail?.app === 'lighting') openInGameLighting();
   }
 
+  function showShips() {
+    stopMeterAnimation();
+    currentView = 'ships';
+    menu.classList.add('aurora-os-active');
+    menu.classList.remove('aurora-legacy-app');
+    shipyard?.show();
+    updateNavigationState();
+  }
+
   function openLegacyApp(id) {
+    if (id === 'ships') {
+      showShips();
+      return;
+    }
+    shipyard?.hide();
     const button = nav.querySelector('[data-panel="' + id + '"]');
     if (!button) return;
     currentView = 'app:' + id;
@@ -284,7 +306,9 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
       button.classList.toggle('active', button.dataset.auroraView === currentView);
     });
     nav.querySelectorAll('[data-panel]').forEach(button => {
-      button.classList.toggle('active', currentView === 'app:' + button.dataset.panel);
+      const active = currentView === 'app:' + button.dataset.panel ||
+        (currentView === 'ships' && button.dataset.panel === 'ships');
+      button.classList.toggle('active', active);
     });
   }
 
@@ -325,7 +349,12 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
       <footer class="aurora-system-note"><b>ARQUITETURA ISOLADA</b><span>O AURORA OS não consulta nem altera diretamente o Ship Computer. Cada aplicativo acessa apenas os serviços que lhe forem autorizados.</span></footer>
     `;
     view.querySelectorAll('[data-aurora-open-app]').forEach(button => {
-      button.addEventListener('click', () => button.dataset.auroraOpenApp === 'lighting' ? showLighting() : openLegacyApp(button.dataset.auroraOpenApp));
+      button.addEventListener('click', () => {
+        const app = button.dataset.auroraOpenApp;
+        if (app === 'lighting') showLighting();
+        else if (app === 'ships') showShips();
+        else openLegacyApp(app);
+      });
     });
   }
 
@@ -440,6 +469,12 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
   function handleLegacyClick(event) {
     const target = event.target.closest?.('[data-panel]');
     if (!target) return;
+    if (target.dataset.panel === 'ships') {
+      event.preventDefault();
+      showShips();
+      return;
+    }
+    shipyard?.hide();
     currentView = 'app:' + target.dataset.panel;
     menu.classList.remove('aurora-os-active');
     menu.classList.add('aurora-legacy-app');
@@ -513,6 +548,7 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
   function destroy() {
     if (destroyed) return;
     stopMeterAnimation();
+    shipyard?.destroy();
     destroyed = true;
     unsubscribe?.();
     view?.removeEventListener('click', handleClick);
@@ -546,7 +582,7 @@ function buildNavigation(documentRef, nav) {
   appButtons.forEach(button => apps.append(button));
   nav.replaceChildren(system, apps);
   if (logout) nav.append(logout);
-  const labels = { play: 'HANGAR', story: 'HISTÓRIA', character: 'PERSONAGEM', ships: 'NAVE', shop: 'LOJA', settings: 'CONFIGURAÇÕES' };
+  const labels = { play: 'HANGAR', story: 'HISTÓRIA', character: 'PERSONAGEM', ships: 'NAVES', shop: 'LOJA', settings: 'CONFIGURAÇÕES' };
   appButtons.forEach(button => {
     button.textContent = labels[button.dataset.panel] || button.textContent;
     button.type = 'button';
@@ -679,6 +715,43 @@ function injectStyles(documentRef) {
     #menu-screen .aurora-lighting-header { flex-wrap:wrap; }
     #menu-screen .aurora-lighting-header .aurora-action-row { display:flex; flex-wrap:wrap; gap:8px; }
     #menu-screen .aurora-lighting-card .aurora-slider-row input { width:100%; }
+    #menu-screen .shipyard-layout { display:grid; grid-template-columns:minmax(220px,.82fr) minmax(0,1.55fr); gap:14px; align-items:start; }
+    #menu-screen .shipyard-fleet, #menu-screen .shipyard-detail-card, #menu-screen .shipyard-preview-wrap, #menu-screen .shipyard-create-card { min-width:0; padding:14px; border:1px solid rgba(93,177,216,.2); border-radius:13px; background:linear-gradient(145deg,rgba(12,39,62,.85),rgba(6,21,37,.92)); }
+    #menu-screen .shipyard-section-heading, #menu-screen .shipyard-preview-top { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    #menu-screen .shipyard-section-heading h2, #menu-screen .shipyard-create-card h3, #menu-screen .shipyard-editor h3 { margin:5px 0 12px; color:#e5f5ff; font-size:16px; }
+    #menu-screen .shipyard-fleet-list { display:flex; flex-direction:column; gap:8px; margin:10px 0 14px; }
+    #menu-screen .shipyard-fleet-card { display:flex; flex-direction:column; align-items:flex-start; gap:5px; width:100%; min-height:90px; padding:11px; border:1px solid rgba(93,177,216,.18); border-radius:10px; background:rgba(4,17,31,.8); text-align:left; }
+    #menu-screen .shipyard-fleet-card.is-selected { border-color:rgba(110,231,255,.72); background:linear-gradient(110deg,rgba(22,102,145,.36),rgba(7,24,42,.92)); box-shadow:inset 3px 0 #6ee7ff; }
+    #menu-screen .shipyard-fleet-type, #menu-screen .shipyard-fleet-owner, #menu-screen .shipyard-fleet-state { color:#76cfe9; font-size:8px; font-weight:800; letter-spacing:1px; }
+    #menu-screen .shipyard-fleet-card b { color:#eaf7ff; font-size:13px; }
+    #menu-screen .shipyard-fleet-card small { color:#91a8bf; font-size:9px; }
+    #menu-screen .shipyard-fleet-state { align-self:flex-end; margin-top:3px; }
+    #menu-screen .shipyard-create-card { background:rgba(4,17,31,.7); }
+    #menu-screen .shipyard-create-card label, #menu-screen .shipyard-editor label { display:block; margin:10px 0 5px; color:#b8d3e5; font-size:9px; font-weight:800; letter-spacing:.7px; }
+    #menu-screen .shipyard-create-card input, #menu-screen .shipyard-create-card select, #menu-screen .shipyard-editor input, #menu-screen .shipyard-editor select { min-height:38px; padding:8px 10px; font-size:11px; }
+    #menu-screen .shipyard-create-card button { width:100%; margin-top:10px; }
+    #menu-screen .shipyard-create-card small { display:block; margin-top:9px; color:#829db2; font-size:9px; line-height:1.45; }
+    #menu-screen .shipyard-detail { display:flex; flex-direction:column; gap:12px; min-width:0; }
+    #menu-screen .shipyard-preview-wrap { padding:10px; overflow:hidden; }
+    #menu-screen #shipyard-preview-canvas { display:block; width:100%; height:clamp(220px,34vw,340px); margin-top:8px; border-radius:9px; background:#061321; }
+    #menu-screen .shipyard-preview-caption { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 3px 2px; }
+    #menu-screen .shipyard-preview-caption b { color:#eaf7ff; font-size:13px; }
+    #menu-screen .shipyard-preview-caption span { color:#8fb4c9; font-size:8px; font-weight:800; text-align:right; }
+    #menu-screen .shipyard-ownership-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:12px 0; }
+    #menu-screen .shipyard-ownership-grid div { min-width:0; padding:9px; border-radius:8px; background:rgba(2,12,23,.62); }
+    #menu-screen .shipyard-ownership-grid small, #menu-screen .shipyard-ownership-grid b { display:block; overflow-wrap:anywhere; }
+    #menu-screen .shipyard-ownership-grid small { color:#779ab2; font-size:8px; letter-spacing:.8px; }
+    #menu-screen .shipyard-ownership-grid b { margin-top:4px; color:#dceefa; font-size:10px; }
+    #menu-screen .shipyard-editor { padding-top:10px; border-top:1px solid rgba(93,177,216,.18); }
+    #menu-screen .shipyard-editor-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+    #menu-screen .shipyard-locked-note { padding:12px; border:1px solid rgba(255,200,87,.22); border-radius:9px; background:rgba(85,61,20,.13); }
+    #menu-screen .shipyard-locked-note b { color:#ffd98c; font-size:10px; letter-spacing:.8px; }
+    #menu-screen .shipyard-locked-note p { margin:7px 0 0; color:#b6c4cf; font-size:10px; line-height:1.5; }
+    @media (max-width:760px) {
+      #menu-screen .shipyard-layout { grid-template-columns:1fr; }
+      #menu-screen .shipyard-fleet-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+      #menu-screen #shipyard-preview-canvas { height:250px; }
+    }
     @media (max-width:760px) {
       #menu-screen { padding:12px; }
       #menu-screen .menu-layout { grid-template-columns:1fr; }

@@ -1,0 +1,33 @@
+name: Procedural world foundations
+
+on:
+  pull_request:
+    paths:
+      - "src/ships/procedural/**"
+      - "src/ships/ownership/**"
+      - "src/os/auroraOS.js"
+      - "src/core/state.js"
+      - "src/core/storage.js"
+      - "src/world/gameWorld.js"
+      - "scripts/fetch-jau-osm.mjs"
+      - "scripts/*.test.js"
+      - "package.json"
+      - ".github/workflows/procedural-world-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Testes unitários
+        run: npm test
+      - name: Build web/Android assets
+        run: npm run build
