@@ -104,7 +104,7 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
               <div class="aurora-character-info">
                 <span>${companion ? 'TRIPULANTE / IA' : 'PERSONAGEM JOGÁVEL'}</span>
                 <b>${escapeHtml(profile.name)}</b>
-                <small>${escapeHtml(profile.id)}</small>
+                <small>${profile.data?.session ? 'SESSÃO PERSISTIDA' : 'SESSÃO AINDA NÃO INICIADA'} · ${escapeHtml(profile.id)}</small>
               </div>
               <button type="button" class="aurora-action-button${selected ? ' secondary' : ''}" data-character-select="${escapeHtml(profile.id)}" ${selected ? 'disabled' : ''}>
                 ${selected ? 'SELECIONADO' : 'SELECIONAR'}
