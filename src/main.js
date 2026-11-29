@@ -22,12 +22,14 @@ import { getCharacterManager } from './character/characterManagerService.js';
 import { createCharacterHUD } from './character/characterHUD.js';
 import { createCharacterInteractionMenu } from './character/characterInteractionMenu.js';
 import { createCharacterInteractionManager } from './character/characterInteractionManager.js';
+import { createPositronicInteractionProximity } from './character/positronic/positronicInteractionProximity.js';
+import { loadPositronicKernel } from './character/positronic/positronicKernel.js';
 import { createCharacterAudio } from './character/characterAudio.js';
 import { createShipAudio } from './ships/shipAudio.js';
 import { audioManager } from './systems/audioManager.js';
 import { createCharacterEquipmentSystem } from './inventory/characterEquipment.js';
 const DILITHIUM_ORE_ITEM_ID = 'ore.dilithium.raw';
-import { isPilotConsoleInRange, attachCharacterToPilotConsole, returnCharacterToDeck } from './ships/bridge/commandBridge.js';
+import { isPilotConsoleInRange, attachCharacterToPilotConsole, returnCharacterToDeck, PILOT_CONSOLE_LOCAL_POSITION } from './ships/bridge/commandBridge.js';
 import { saveState as save, loadState as load } from './core/storage.js';
 import { createShipComputer } from './ships/computer/shipComputer.js';
 import { createPlanetaryTransportTerminal, createTransporterActionMenu } from './ships/computer/planetaryTransportTerminal.js';
@@ -101,6 +103,23 @@ const shipComputer = createShipComputer({
     load: () => state.shipComputerAIDatabase || null,
     save: database => { state.shipComputerAIDatabase = database; save(); }
   }
+});
+const positronicInteractionProximity = createPositronicInteractionProximity({
+  hysteresis: 0.35,
+  onInteraction: event => {
+    shipComputer.onboardAI.addBranchMemory({
+      branch: 'interaction',
+      content: 'Interação autorizada com ' + String(event.targetId),
+      tags: ['console', 'proximidade', String(event.targetId)],
+      importance: 0.35,
+      source: 'positronic-interaction'
+    });
+  }
+});
+loadPositronicKernel().then(kernel => {
+  positronicInteractionProximity.setKernel(kernel);
+}).catch(() => {
+  // A ramificação mantém o fallback JavaScript se o módulo WASM não carregar.
 });
 shipComputer.registerTerminal({
   id: 'ship-management-terminal',
@@ -225,6 +244,7 @@ let characterCameraMode = 'third-person';
 let characterCameraInitialized = false;
 let characterModel = null;
 let alexiaCharacter = null;
+let alexiaCrewController = null;
 let alexiaInteractionMenu = null;
 let nearbyAlexiaInteraction = false;
 let alexiaFollowing = false;
@@ -1096,15 +1116,16 @@ async function startGame() {
         getQualityProfile: () => state.settings?.quality
       });
       registerGameRuntimeSystems(runtimeBridge, {
+        cameraRuntime: cameraRuntimeSystem,
+        memoryManager: memoryManagerSystem,
+        audioManager,
+        getAlexiaCharacter: () => alexiaCharacter,
         characterManager: getCharacterManager(),
         onCharacterProfileChange: profile => {
           state.character = profile?.name || state.character;
           globalThis.__starFrontierActiveCharacterProfile = profile || null;
         },
-        cameraRuntime: cameraRuntimeSystem,
-        memoryManager: memoryManagerSystem,
-        audioManager,
-        getAlexiaCharacter: () => alexiaCharacter,
+        onAlexiaCrewReady: controller => { alexiaCrewController = controller; },
         shipManagementTerminal,
         onDeflectorCreated: deflectorRuntime => { window.__starFrontierDeflectorRuntime = deflectorRuntime; },
         readDeflectorInputs: () => {
@@ -1491,6 +1512,17 @@ async function init3D() {
     characterPhysics
   } = world);
 
+  alexiaEquipment = createCharacterEquipmentSystem(createAlexiaInventoryStateAdapter(), {
+    applyVisual(slot, itemId) {
+      alexiaCharacter?.setEquipment(slot, itemId);
+    },
+    onChange() {
+      save();
+      if (activeInventoryOwner === 'alexia' && !$('inventory-modal')?.classList.contains('hidden')) renderInventory();
+    }
+  });
+  alexiaEquipment.initialize();
+
   applyGraphicsSettings();
   planetaryTransportCore = world.planetaryTransportCore;
 
@@ -1566,7 +1598,32 @@ async function init3D() {
   alexiaInteractionMenu = alexiaCharacter ? createCharacterInteractionMenu({
     root: document.body, camera, actor: alexiaCharacter.group,
     onConfirm: action => {
-      if (action === 'follow') {
+      if (action === 'power-on') {
+        const result = alexiaCrewController?.powerOn?.();
+        if (result?.ok) {
+          alexiaInteractionMenu?.setPowered?.(true);
+          const faults = result.report?.findings?.length || 0;
+          toast(faults
+            ? `Alexia operacional com ${faults} aviso(s) no autodiagnóstico.`
+            : 'Alexia ligada. Consciência restaurada e autodiagnóstico aprovado.');
+        } else {
+          alexiaInteractionMenu?.setPowered?.(false);
+          toast(`Inicialização da Alexia interrompida: ${result?.reason || 'núcleo indisponível'}.`);
+        }
+      } else if (action === 'power-off') {
+        const result = alexiaCrewController?.powerOff?.();
+        alexiaFollowing = false;
+        alexiaCharacter?.core?.setMovement?.(0, 0);
+        alexiaInteractionMenu?.setFollowing?.(false);
+        alexiaInteractionMenu?.setPowered?.(false);
+        toast(result?.ok
+          ? 'Alexia desligada. Continuidade operacional salva.'
+          : 'O desligamento encontrou uma falha. Consulte o diagnóstico.');
+      } else if (action === 'follow') {
+        if (!alexiaCrewController?.isOnline?.()) {
+          toast('Ligue a Alexia antes de solicitar acompanhamento.');
+          return;
+        }
         alexiaFollowing = true;
         alexiaInteractionMenu?.setFollowing?.(true);
         toast('Alexia vai acompanhar você.');
@@ -1580,7 +1637,7 @@ async function init3D() {
   }) : null;
   nearbyAlexiaInteraction = false;
   alexiaFollowing = false;
-  alexiaCharacter?.initialize?.();
+  alexiaInteractionMenu?.setPowered?.(alexiaCrewController?.isOnline?.() === true);
 
   shipManagementHologram?.dispose?.();
   shipManagementHologram = createShipManagementHologram({
@@ -2231,13 +2288,16 @@ function updateAlexiaInteraction(dt = 0) {
   const distanceSquared = characterModel.group.position.distanceToSquared(alexiaCharacter.group.position);
   const available = distanceSquared <= 3.6 * 3.6;
   nearbyAlexiaInteraction = available;
-  if (alexiaFollowing) {
+  if (alexiaFollowing && alexiaCrewController?.isOnline?.()) {
     const from = alexiaCharacter.group.position, target = characterModel.group.position;
     const dx = target.x - from.x, dz = target.z - from.z, distance = Math.hypot(dx, dz);
     if (distance > 1.45) {
-      const step = Math.min(distance - 1.35, 2.25 * Math.max(0, dt));
-      const nextX = from.x + dx / distance * step;
-      const nextZ = from.z + dz / distance * step;
+      const followDelta = Math.min(Math.max(0, dt), (distance - 1.35) / 2.25);
+      const displacement = alexiaCharacter.group.userData?.positronicKernel?.movementDelta?.(
+        dx / distance, -dz / distance, 2.25, followDelta
+      ) || [dx / distance * 2.25 * followDelta, dz / distance * 2.25 * followDelta];
+      const nextX = from.x + displacement[0];
+      const nextZ = from.z + displacement[1];
       const previousX = from.x, previousZ = from.z;
       from.x = nextX;
       if (isCharacterPositionBlocked(from, 0) || !isCharacterInsideDeck(from, 0)) from.x = previousX;
@@ -2985,6 +3045,13 @@ const characterInteractionCandidates = [
     activate: () => toggleEngineeringConsole()
   },
   {
+    id: 'ship-management', priority: 58, available: false,
+    label: '◎ GERENCIAMENTO', target: 'TERMINAL DE GERENCIAMENTO DA NAVE',
+    activate: () => shipManagementTerminal.getSnapshot().open
+      ? shipManagementTerminal.close()
+      : shipManagementTerminal.open('OFICIAL DE OPERAÇÕES')
+  },
+  {
     id: 'pilot-console', priority: 10, available: false,
     label: '◎ PILOTAR', target: 'PILOTAGEM DISPONÍVEL',
     activate: () => enterPilotMode()
@@ -3052,7 +3119,43 @@ function updateCharacterAction() {
     pilotAvailable = isPilotConsoleInRange(pilotPlayerWorldPosition, shipVisual);
   }
   pilotInteractionAvailable = pilotAvailable;
-  candidates[11].available = pilotAvailable;
+  candidates[12].available = pilotAvailable;
+  candidates[11].available = Boolean(shipManagementInteractionAvailable || shipManagementTerminal.getSnapshot().open);
+
+  if (!characterInWorldFrame && shipVisual) {
+    const consolePositions = {
+      'ship-management': SHIP_MANAGEMENT_TERMINAL_LOCAL_POSITION,
+      engineering: ENGINEERING_CONSOLE_LOCAL_POSITION,
+      refinery: REFINERY_TERMINAL_LOCAL_POSITION,
+      deflector: DEFLECTOR_TERMINAL_LOCAL_POSITION,
+      'dilithium-matrix': DILITHIUM_MATRIX_INTERACTION_LOCAL_POSITION,
+      'pilot-console': PILOT_CONSOLE_LOCAL_POSITION
+    };
+    const consoleRadii = {
+      'ship-management': [SHIP_MANAGEMENT_TERMINAL_DISPLAY_RADIUS, SHIP_MANAGEMENT_TERMINAL_INTERACTION_RADIUS],
+      engineering: [ENGINEERING_CONSOLE_DISPLAY_RADIUS, ENGINEERING_CONSOLE_INTERACTION_RADIUS],
+      refinery: [REFINERY_TERMINAL_DISPLAY_RADIUS, REFINERY_TERMINAL_INTERACTION_RADIUS],
+      deflector: [DEFLECTOR_TERMINAL_DISPLAY_RADIUS, DEFLECTOR_TERMINAL_INTERACTION_RADIUS],
+      'dilithium-matrix': [DILITHIUM_MATRIX_DISPLAY_RADIUS, DILITHIUM_MATRIX_INTERACTION_RADIUS],
+      'pilot-console': [5, 5]
+    };
+    const tracked = candidates.filter(candidate => consolePositions[candidate.id]);
+    const snapshot = positronicInteractionProximity.update(characterModel.group.position, tracked.map(candidate => ({
+      id: candidate.id,
+      name: candidate.target,
+      position: consolePositions[candidate.id],
+      displayRadius: consoleRadii[candidate.id][0],
+      interactionRadius: consoleRadii[candidate.id][1],
+      authorized: candidate.available === true,
+      target: candidate.id,
+      activate: candidate.activate
+    })));
+    for (const candidate of tracked) {
+      candidate.available = candidate.available === true && snapshot.target?.id === candidate.id && snapshot.canInteract;
+    }
+  } else {
+    positronicInteractionProximity.reset();
+  }
 
   characterInteractionFallback.hidden = Boolean(nearbyElevator);
   characterInteractionFallback.target = nearbyElevator
@@ -3270,6 +3373,11 @@ function updateCharacterWeapon(dt) {
 }
 
 $('character-action-btn')?.addEventListener('click', () => {
+  const activeInteraction = characterInteractionManager.getActiveInteraction();
+  if (activeInteraction && positronicInteractionProximity.getSnapshot().target?.id === activeInteraction.id) {
+    positronicInteractionProximity.activate();
+    return;
+  }
   characterInteractionManager.activate();
 });
 window.addEventListener('keydown', event => {
@@ -3285,6 +3393,38 @@ window.addEventListener('keydown', event => {
 });
 $('elevator-up-btn')?.addEventListener('click', () => moveElevator(-1));
 $('elevator-down-btn')?.addEventListener('click', () => moveElevator(1));
+
+let alexiaEquipment = null;
+let activeInventoryOwner = 'player';
+
+function createAlexiaInventoryStateAdapter() {
+  return {
+    get inventory() { return state.alexiaInventory; },
+    set inventory(value) { state.alexiaInventory = value; },
+    get dilithiumInventoryVersion() { return state.alexiaDilithiumInventoryVersion; },
+    set dilithiumInventoryVersion(value) { state.alexiaDilithiumInventoryVersion = value; },
+    get rawDilithiumOre() { return state.alexiaRawDilithiumOre; },
+    set rawDilithiumOre(value) { state.alexiaRawDilithiumOre = value; }
+  };
+}
+
+function getActiveCharacterEquipment() {
+  return activeInventoryOwner === 'alexia' ? alexiaEquipment : characterEquipment;
+}
+
+function setActiveInventoryOwner(owner) {
+  activeInventoryOwner = owner === 'alexia' && alexiaEquipment ? 'alexia' : 'player';
+  document.querySelectorAll('[data-inventory-owner]').forEach(button => {
+    const selected = button.dataset.inventoryOwner === activeInventoryOwner;
+    button.classList.toggle('active', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  });
+  const kicker = document.querySelector('.inventory-kicker');
+  if (kicker) kicker.textContent = activeInventoryOwner === 'alexia' ? 'SISTEMA POSITRÔNICO · ALEXIA' : 'SISTEMA DO EXPLORADOR';
+  const clothingHeading = document.querySelector('#inventory-clothing-view .inventory-section-heading span');
+  if (clothingHeading) clothingHeading.textContent = activeInventoryOwner === 'alexia' ? 'EQUIPAMENTO DA ALEXIA' : 'EQUIPAMENTO DO EXPLORADOR';
+  renderInventory();
+}
 
 function closeInventory() {
   const modal = $('inventory-modal');
@@ -3327,7 +3467,7 @@ function renderClothing() {
   for (const [slot] of Object.entries(labels)) {
     const button = document.querySelector(`[data-slot="${slot}"]`);
     if (!button) continue;
-    const item = characterEquipment.equippedItem(slot);
+    const item = getActiveCharacterEquipment().equippedItem(slot);
     const name = button.querySelector('b');
     const status = button.querySelector('small');
     if (name) name.textContent = item?.name || 'Vazio';
@@ -3342,11 +3482,12 @@ function renderInventory() {
   renderClothing();
   const grid = $('inventory-grid');
   if (!grid) return;
-  const snapshot = characterEquipment.snapshot();
+  const activeEquipment = getActiveCharacterEquipment();
+  const snapshot = activeEquipment.snapshot();
   const items = snapshot.items || [];
   const overflowItems = snapshot.overflowItems || [];
   const capacity = snapshot.capacity || 12;
-  const backpack = characterEquipment.equippedItem('back');
+  const backpack = activeEquipment.equippedItem('back');
   const usedWeight = snapshot.usedWeight || 0;
   const maxWeight = snapshot.maxWeight ?? 60;
 
@@ -3389,7 +3530,7 @@ function renderInventory() {
     }).join('');
   }
 
-  const equipment = state.inventory?.equipment || {};
+  const equipment = (activeInventoryOwner === 'alexia' ? state.alexiaInventory : state.inventory)?.equipment || {};
   ['weapon', 'tool', 'machine'].forEach(slot => {
     const el = $('quick-' + slot);
     if (el) {
@@ -3400,6 +3541,9 @@ function renderInventory() {
     }
   });
 }
+document.querySelectorAll('[data-inventory-owner]').forEach(button => {
+  button.addEventListener('click', () => setActiveInventoryOwner(button.dataset.inventoryOwner));
+});
 $('inventory-open-btn')?.addEventListener('click', () => {
   renderInventory();
   openInventory();
@@ -3415,7 +3559,7 @@ $('inventory-modal')?.addEventListener('click', event => {
 $('inventory-clothing-view')?.addEventListener('click', event => {
   const button = event.target.closest('button[data-slot]');
   if (!button || !event.currentTarget.contains(button)) return;
-  const result = characterEquipment.toggleSlot(button.dataset.slot);
+  const result = getActiveCharacterEquipment().toggleSlot(button.dataset.slot);
   if (!result.ok) toast(result.reason);
   else {
     save();
@@ -3424,15 +3568,15 @@ $('inventory-clothing-view')?.addEventListener('click', event => {
 });
 $('inventory-grid')?.addEventListener('click', event => {
   const target = event.target.closest('[data-item-instance]'); if (!target) return;
-  const item = characterEquipment.snapshot().items.find(entry => entry.instanceId === target.dataset.itemInstance);
+  const item = getActiveCharacterEquipment().snapshot().items.find(entry => entry.instanceId === target.dataset.itemInstance);
   if (item?.definitionId === DILITHIUM_ORE_ITEM_ID) {
     if (!dilithiumRefinerySystem.canReceiveRawOre(item.quantity).accepted) { toast('Compartimento de minério bruto cheio.'); return; }
-    const removed = characterEquipment.removeInstance(item.instanceId); if (!removed.ok) { toast(removed.reason); return; }
+    const removed = getActiveCharacterEquipment().removeInstance(item.instanceId); if (!removed.ok) { toast(removed.reason); return; }
     const received = dilithiumRefinerySystem.receiveRawOre(removed.item.quantity);
-    if (!received.accepted) { characterEquipment.restoreInstance(removed.item); toast('Transferência cancelada: a Refinaria não aceitou o minério.'); return; }
+    if (!received.accepted) { getActiveCharacterEquipment().restoreInstance(removed.item); toast('Transferência cancelada: a Refinaria não aceitou o minério.'); return; }
     document.querySelector('[data-refinery-receiving-slot]')?.classList.remove('is-receiving'); const receiveHint = document.querySelector('[data-refinery-receive-hint]'); if (receiveHint) receiveHint.textContent = 'MINÉRIO RECEBIDO E ARMAZENADO'; save(); refineryTerminal?.refresh(); renderInventory(); toast('Minério de dilítio transferido para a Refinaria.'); return;
   }
-  const result = characterEquipment.equip(target.dataset.itemInstance); pendingInventoryEquipId = null;
+  const result = getActiveCharacterEquipment().equip(target.dataset.itemInstance); pendingInventoryEquipId = null;
   if (!result.ok) toast(result.reason); else { save(); toast(result.item.name + ' equipado no personagem.'); }
   renderInventory();
 });
@@ -3440,13 +3584,13 @@ $('inventory-overflow-grid')?.addEventListener('click', event => {
   const target = event.target.closest('[data-overflow-instance-id]');
   if (!target) return;
   const instanceId = target.dataset.overflowInstanceId;
-  const item = characterEquipment.snapshot().overflowItems.find(entry => entry.instanceId === instanceId);
+  const item = getActiveCharacterEquipment().snapshot().overflowItems.find(entry => entry.instanceId === instanceId);
   if (!item) return;
   if (item.definitionId === DILITHIUM_ORE_ITEM_ID) {
     if (!dilithiumRefinerySystem.canReceiveRawOre(item.quantity).accepted) { toast('Compartimento de minério bruto cheio.'); return; }
-    const removed = characterEquipment.removeInstance(instanceId); if (!removed.ok) { toast(removed.reason); return; }
+    const removed = getActiveCharacterEquipment().removeInstance(instanceId); if (!removed.ok) { toast(removed.reason); return; }
     const received = dilithiumRefinerySystem.receiveRawOre(removed.item.quantity);
-    if (!received.accepted) { characterEquipment.restoreInstance(removed.item); toast('Transferência cancelada.'); return; }
+    if (!received.accepted) { getActiveCharacterEquipment().restoreInstance(removed.item); toast('Transferência cancelada.'); return; }
     document.querySelector('[data-refinery-receiving-slot]')?.classList.remove('is-receiving'); const receiveHint = document.querySelector('[data-refinery-receive-hint]'); if (receiveHint) receiveHint.textContent = 'MINÉRIO RECEBIDO E ARMAZENADO'; save(); refineryTerminal?.refresh(); renderInventory(); toast('Minério de dilítio transferido para a Refinaria.'); return;
   }
   const equipable = ['head', 'torso', 'hands', 'legs', 'feet', 'back', 'weapon'].includes(item.slot);
@@ -3456,7 +3600,7 @@ $('inventory-overflow-grid')?.addEventListener('click', event => {
       renderInventory();
       return;
     }
-    const result = characterEquipment.equip(instanceId);
+    const result = getActiveCharacterEquipment().equip(instanceId);
     pendingInventoryEquipId = null;
     if (!result.ok) toast(result.reason);
     else { save(); toast(result.item.name + ' equipado no personagem.'); }
@@ -3464,7 +3608,7 @@ $('inventory-overflow-grid')?.addEventListener('click', event => {
     return;
   }
   pendingInventoryEquipId = null;
-  const result = characterEquipment.moveOverflowToInventory(instanceId);
+  const result = getActiveCharacterEquipment().moveOverflowToInventory(instanceId);
   if (!result.ok) toast('Ainda não há espaço ou peso disponível na mochila.');
   else { save(); toast('Item restaurado para a mochila.'); }
   renderInventory();
