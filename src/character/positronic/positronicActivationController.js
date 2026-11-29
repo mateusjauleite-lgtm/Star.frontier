@@ -10,6 +10,7 @@ const DEFAULT_BRANCHES = Object.freeze([
 ]);
 
 const OK = value => value === true || value?.ok === true || value?.available === true;
+const clone = value => value == null ? value : JSON.parse(JSON.stringify(value));
 
 function safeCall(callback, fallback = { ok: true }) {
   try {
@@ -80,7 +81,7 @@ export function createPositronicActivationController({
       findings: checks.filter(item => !item.ok)
     };
     lastReport = report;
-    return structuredClone(report);
+    return clone(report);
   }
 
   function shutdownActiveBranches() {
@@ -110,7 +111,11 @@ export function createPositronicActivationController({
     publish('consciousness');
     const restored = safeCall(restoreConsciousness);
     if (!OK(restored)) {
-      lastReport = { state: 'fault', checks: [{ id: 'consciousness', status: 'fault', ok: false, reason: restored?.reason || 'restore-failed' }], findings: [] };
+      lastReport = {
+        state: 'fault',
+        checks: [{ id: 'consciousness', status: 'fault', ok: false, reason: restored?.reason || 'restore-failed' }],
+        findings: []
+      };
       publish('fault', lastReport);
       return { ok: false, reason: 'consciousness-restore-failed', report: snapshot().diagnostics };
     }
@@ -134,6 +139,18 @@ export function createPositronicActivationController({
     const activationFailures = [];
     for (const branch of branchDefinitions) {
       const adapter = branchAdapters[branch.id] || {};
+      const diagnostic = report.checks.find(item => item.id === `branch:${branch.id}`);
+      if (diagnostic && !diagnostic.ok) {
+        branchStates.set(branch.id, 'fault');
+        activationFailures.push({
+          id: `branch:${branch.id}`,
+          status: 'fault',
+          ok: false,
+          reason: diagnostic.reason || 'diagnostic-failed',
+          required: branch.required
+        });
+        continue;
+      }
       const result = safeCall(adapter.activate);
       if (OK(result)) {
         branchStates.set(branch.id, 'online');
@@ -148,7 +165,8 @@ export function createPositronicActivationController({
         });
         if (branch.required) {
           shutdownActiveBranches();
-          publish('fault', { ...report, findings: [...report.findings, ...activationFailures] });
+          lastReport = { ...report, state: 'fault', findings: [...report.findings, ...activationFailures] };
+          publish('fault', lastReport);
           return { ok: false, reason: 'required-branch-activation-failed', report: snapshot().diagnostics };
         }
       }
@@ -171,7 +189,11 @@ export function createPositronicActivationController({
     const saved = consciousnessRestored ? safeCall(saveConsciousness) : { ok: true };
     consciousnessRestored = false;
     if (!OK(saved)) {
-      publish('fault', { state: 'fault', findings: [{ id: 'consciousness-save', status: 'fault', reason: saved?.reason || 'save-failed' }] });
+      lastReport = {
+        state: 'fault',
+        findings: [{ id: 'consciousness-save', status: 'fault', reason: saved?.reason || 'save-failed' }]
+      };
+      publish('fault', lastReport);
       return { ok: false, reason: 'consciousness-save-failed', snapshot: snapshot() };
     }
     publish('offline');
@@ -184,7 +206,7 @@ export function createPositronicActivationController({
       powered: !['offline', 'fault'].includes(state),
       consciousness: consciousnessRestored ? 'restored' : 'not-restored',
       branches: Object.fromEntries(branchStates),
-      diagnostics: lastReport ? structuredClone(lastReport) : null
+      diagnostics: lastReport ? clone(lastReport) : null
     };
   }
 
