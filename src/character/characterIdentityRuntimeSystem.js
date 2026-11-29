@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 const POSITRONIC_MEMORY_BRANCHES = Object.freeze([
   'reasoning', 'perception', 'learning', 'planning', 'navigation',
-  'engineering', 'communication', 'mobility', 'diagnostics', 'security'
+  'engineering', 'communication', 'mobility', 'diagnostics', 'security', 'interaction'
 ]);
 
 const LEGACY_ENTITY_IDS = Object.freeze({

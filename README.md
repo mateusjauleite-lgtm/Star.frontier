@@ -1,2 +1,0 @@
-# Star.frontier
-Jogo
