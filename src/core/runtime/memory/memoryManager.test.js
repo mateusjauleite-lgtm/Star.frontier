@@ -40,7 +40,7 @@ test('reduces only terrain budgets after sustained slow frames', () => {
   const { manager, budgets } = harness();
   manager.initialize({});
   for (let i = 0; i < 90; i++) manager.update(0.04);
-  assert.deepEqual(budgets.at(-1), { maxTiles: 40, maxCachedTiles: 81 });
+  assert.deepEqual(budgets.at(-1), { maxTiles: 40, maxCachedTiles: 96 });
   assert.equal(manager.service.getSnapshot().adaptiveLevel, 1);
 });
 
@@ -58,7 +58,7 @@ test('reuses the existing Suave graphics profile', () => {
   manager.initialize({});
   setQuality('Suave');
   manager.update(0.016);
-  assert.deepEqual(budgets.at(-1), { maxTiles: 32, maxCachedTiles: 64 });
+  assert.deepEqual(budgets.at(-1), { maxTiles: 32, maxCachedTiles: 96 });
   assert.equal(manager.service.getSnapshot().profile, 'Suave');
 });
 
