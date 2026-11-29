@@ -415,14 +415,17 @@ export function createShipFlightController(dependencies = {}) {
       const key = side === 'Port' ? 'port' : 'starboard';
       const branch = nacellePower[key];
       const flowing = Boolean(warpTravelActive && Number(branch?.deliveredThisFrame) > 0);
+      const nacelle = typeof shipVisual?.getObjectByName === 'function'
+        ? shipVisual.getObjectByName(`${side}-Warp-Nacelle`)
+        : null;
       const conduit = typeof shipVisual?.getObjectByName === 'function'
         ? shipVisual.getObjectByName(`${side}-Warp-Plasma-Feed-Conduit`)
         : null;
-      const chamber = typeof shipVisual?.getObjectByName === 'function'
-        ? shipVisual.getObjectByName(`${side}-Nacelle-Internal-Plasma-Chamber`)
-        : null;
+      const chamber = nacelle?.getObjectByName('Nacelle-Internal-Plasma-Core');
+      const chamberLight = nacelle?.getObjectByName('Nacelle-Internal-Plasma-Light');
       if (conduit?.material?.emissive) conduit.material.emissiveIntensity = flowing ? 2.1 : 0.72;
       if (chamber?.material?.emissive) chamber.material.emissiveIntensity = flowing ? 2.4 : 0.85;
+      if (chamberLight) chamberLight.intensity = flowing ? 3.2 : 1.6;
     }
 
     // HUD de dobra: cinco estágios selecionáveis e reserva em unidades de dilítio.
