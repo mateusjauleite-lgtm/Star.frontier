@@ -37,7 +37,7 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
   buildView(documentRef, panel);
 
   const view = documentRef.getElementById(VIEW_ID);
-  const shipyard = view ? createShipyardApp({ container: view, state, persist: saveState }) : null;
+  const shipyard = view ? createShipyardApp({ container: view, state, persist: saveState, onConfirm: () => openLegacyApp('play') }) : null;
   let currentView = 'home';
   let destroyed = false;
   let meterFrame = null;
