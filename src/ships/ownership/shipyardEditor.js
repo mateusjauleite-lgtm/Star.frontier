@@ -32,6 +32,9 @@ export function createShipyardEditor({ ownership, onReturn = () => {}, onShipCha
   overlay.setAttribute('aria-label', 'Editor tridimensional de naves');
   overlay.style.cssText = 'position:fixed;inset:0;z-index:10050;background:radial-gradient(ellipse at 50% 28%,#183b55 0%,#071725 58%,#030912 100%);color:#e8f6ff;display:none;overflow:auto;font-family:inherit;padding:16px;box-sizing:border-box;';
   documentRef.body.append(overlay);
+  const responsiveStyle = documentRef.createElement('style');
+  responsiveStyle.textContent = '@media(max-width:760px){#shipyard-editor-environment .shipyard-editor-grid{grid-template-columns:1fr!important}#shipyard-editor-environment #shipyard-editor-canvas{height:42vh!important;min-height:260px}}';
+  documentRef.head?.append(responsiveStyle);
 
   function dimensionsFor(ship) {
     const profile = getProceduralShipProfiles()[ship.classId] || getProceduralShipProfiles().scout;
@@ -191,7 +194,7 @@ export function createShipyardEditor({ ownership, onReturn = () => {}, onShipCha
       '<header style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">' +
       '<div><small style="letter-spacing:.18em;color:#79cce9;">STAR FRONTIER // ESTALEIRO</small><h1 style="margin:5px 0;font-size:clamp(22px,4vw,34px);">Editor de nave</h1><p style="margin:0;color:#a9c1d1;">Ambiente de personalização 3D · alterações salvas automaticamente</p></div>' +
       '<button type="button" data-editor-exit style="padding:12px 18px;border:1px solid #5a8199;border-radius:10px;background:#102a3d;color:#e8f6ff;font-weight:700;">VOLTAR À SELEÇÃO</button></header>' +
-      '<div style="display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr);gap:14px;">' +
+      '<div class="shipyard-editor-grid" style="display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr);gap:14px;">' +
       '<section style="min-height:380px;border:1px solid #31536a;border-radius:16px;overflow:hidden;background:#061321;display:flex;flex-direction:column;">' +
       '<div style="padding:12px 15px;display:flex;justify-content:space-between;gap:8px;"><b>' + currentShip.name.replace(/[&<>"]/g, '') + '</b><small style="color:#80cce8;">MODELO 3D INTERATIVO</small></div>' +
       '<canvas id="shipyard-editor-canvas" style="width:100%;height:clamp(300px,48vh,560px);display:block;touch-action:pan-y;"></canvas></section>' +
@@ -218,18 +221,19 @@ export function createShipyardEditor({ ownership, onReturn = () => {}, onShipCha
     return { ok: true };
   }
 
-  function close() {
+  function close({ notify = true } = {}) {
     if (closed) return;
     const shipId = currentShip?.id;
     closed = true;
     stopRenderer();
     overlay.style.display = 'none';
-    onReturn(shipId);
+    if (notify) onReturn(shipId);
   }
 
   function destroy() {
     close();
     overlay.remove();
+    responsiveStyle.remove();
   }
 
   return Object.freeze({ open, close, destroy, isOpen: () => !closed });
