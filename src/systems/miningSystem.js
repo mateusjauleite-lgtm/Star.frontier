@@ -1,4 +1,5 @@
 import { RESOURCE_IDS } from '../core/resources/resourceCatalog.js';
+import { createPositronicInteractionProximity } from '../character/positronic/positronicInteractionProximity.js';
 
 export function createMiningRuntimeSystem({
   state,
@@ -17,6 +18,7 @@ export function createMiningRuntimeSystem({
   if (!state || typeof state !== 'object') {
     throw TypeError('O estado do jogo é obrigatório para mineração.');
   }
+  const miningProximity = createPositronicInteractionProximity({ hysteresis: 0.25 });
   const receive = typeof receiveDilithiumOre === 'function'
     ? receiveDilithiumOre
     : addDilithiumOre;
@@ -46,6 +48,20 @@ export function createMiningRuntimeSystem({
     )?.asteroid ?? near[0]?.asteroid;
 
     if (!target) {
+      miningProximity.reset();
+      toast('Aproxime-se de um asteroide para minerar.');
+      return false;
+    }
+    const proximity = miningProximity.update(ship.position, [{
+      id: String(target.uuid || target.userData?.id || 'nearest-asteroid'),
+      name: 'Asteroide para mineração',
+      position: target.position,
+      displayRadius: 18,
+      interactionRadius: 18,
+      authorized: true,
+      target
+    }]);
+    if (!proximity.canInteract) {
       toast('Aproxime-se de um asteroide para minerar.');
       return false;
     }
