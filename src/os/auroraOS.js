@@ -100,13 +100,14 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
           const companion = profile.kind === 'companion';
           const savedSession = profile.data?.session;
           const savedCameraMode = savedSession?.camera?.mode === 'first-person' ? '1ª PESSOA' : '3ª PESSOA';
+          const hasPersonalInventory = Array.isArray(profile.data?.inventory?.items);
           return `
             <article class="aurora-character-card${selected ? ' is-selected' : ''}">
               <div class="aurora-character-avatar">${companion ? '✦' : '◉'}</div>
               <div class="aurora-character-info">
                 <span>${companion ? 'TRIPULANTE / IA' : 'PERSONAGEM JOGÁVEL'}</span>
                 <b>${escapeHtml(profile.name)}</b>
-                <small>${savedSession ? `SESSÃO PERSISTIDA · CÂMERA ${savedCameraMode}${savedSession.hudLayout ? ' · HUD INDIVIDUAL' : ''}` : 'SESSÃO AINDA NÃO INICIADA'} · ${escapeHtml(profile.id)}</small>
+                <small>${savedSession ? `SESSÃO PERSISTIDA · CÂMERA ${savedCameraMode}${savedSession.hudLayout ? ' · HUD INDIVIDUAL' : ''}` : 'SESSÃO AINDA NÃO INICIADA'}${hasPersonalInventory ? ' · INVENTÁRIO INDIVIDUAL' : ''} · ${escapeHtml(profile.id)}</small>
               </div>
               <button type="button" class="aurora-action-button${selected ? ' secondary' : ''}" data-character-select="${escapeHtml(profile.id)}" ${selected ? 'disabled' : ''}>
                 ${selected ? 'SELECIONADO' : 'SELECIONAR'}
