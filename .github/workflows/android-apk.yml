@@ -39,6 +39,7 @@ on:
       - feature/central-physical-scale-2026-11-22
       - feature/earth-scale-mineral-field-labels-2026-11-22
       - feature/aurora-propulsion-warp-nacelle-interiors
+      - feature/alexia-embodied-awareness
   pull_request:
     branches:
       - feature/alexia-chat-core
