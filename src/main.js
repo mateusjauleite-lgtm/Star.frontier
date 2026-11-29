@@ -1165,6 +1165,14 @@ async function startGame() {
           },
           restoreSession: (actor, session) => {
             if (!session) return;
+            // Reanexa primeiro ao referencial correto; só depois aplica as
+            // coordenadas persistidas, que são locais a esse referencial.
+            if (session.inWorldFrame && scene && actor.group.parent !== scene) {
+              if (earthReferenceFrames) earthReferenceFrames.attachToGlobal(actor.group);
+              else scene.attach(actor.group);
+            } else if (!session.inWorldFrame && characterDeckFrame && actor.group.parent !== characterDeckFrame) {
+              characterDeckFrame.attach(actor.group);
+            }
             if (session.position && [session.position.x, session.position.y, session.position.z].every(Number.isFinite)) {
               actor.group.position.set(session.position.x, session.position.y, session.position.z);
             }
@@ -1177,12 +1185,8 @@ async function startGame() {
             actor.physics?.reset?.(actor.group?.position?.y ?? 0);
             if (session.worldVelocity && [session.worldVelocity.x, session.worldVelocity.y, session.worldVelocity.z].every(Number.isFinite)) {
               characterWorldVelocity.set(session.worldVelocity.x, session.worldVelocity.y, session.worldVelocity.z);
-            }
-            if (session.inWorldFrame && scene && actor.group.parent !== scene) {
-              if (earthReferenceFrames) earthReferenceFrames.attachToGlobal(actor.group);
-              else scene.attach(actor.group);
-            } else if (!session.inWorldFrame && characterDeckFrame && actor.group.parent !== characterDeckFrame) {
-              characterDeckFrame.attach(actor.group);
+            } else {
+              characterWorldVelocity.set(0, 0, 0);
             }
           },
           onDeactivate: actor => {
