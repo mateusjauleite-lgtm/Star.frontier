@@ -184,7 +184,6 @@ export function createShipOwnershipManager({
     return { ok: true, status };
   }
 
-  getFleet();
   return Object.freeze({
     getSnapshot,
     selectShip,
