@@ -18,6 +18,7 @@ import { EXTERNAL_ELEVATOR_CONFIG } from './ships/externalElevator.js';
 import { getLandingSite } from './ships/flight/landingSites.js';
 import { state, resetTransientState } from './core/state.js';
 import { createCharacterCore } from './character/characterCore.js';
+import { characterManager } from './character/characterManagerService.js';
 import { createCharacterHUD } from './character/characterHUD.js';
 import { createCharacterInteractionMenu } from './character/characterInteractionMenu.js';
 import { createCharacterInteractionManager } from './character/characterInteractionManager.js';
@@ -1095,6 +1096,11 @@ async function startGame() {
         getQualityProfile: () => state.settings?.quality
       });
       registerGameRuntimeSystems(runtimeBridge, {
+        characterManager,
+        onCharacterProfileChange: profile => {
+          state.character = profile?.name || state.character;
+          globalThis.__starFrontierActiveCharacterProfile = profile || null;
+        },
         cameraRuntime: cameraRuntimeSystem,
         memoryManager: memoryManagerSystem,
         audioManager,
@@ -1436,6 +1442,7 @@ async function init3D() {
     },
     loadingStep,
     characterCore,
+    characterProfile: characterManager.getActive(),
     characterEquipment,
     characterYaw,
     shipLandingTelemetry
