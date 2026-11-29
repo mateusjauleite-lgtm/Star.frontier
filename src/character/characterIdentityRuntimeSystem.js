@@ -1,5 +1,10 @@
 import * as THREE from 'three';
 
+const POSITRONIC_MEMORY_BRANCHES = Object.freeze([
+  'reasoning', 'perception', 'learning', 'planning', 'navigation',
+  'engineering', 'communication', 'mobility', 'diagnostics', 'security'
+]);
+
 const LEGACY_ENTITY_IDS = Object.freeze({
   'player-primary': 'character:player',
   'alexia-crew': 'character:alexia'
@@ -14,7 +19,7 @@ function identityFor(profile) {
   const memoryOwnerId = String(data.memoryOwnerId || coreId);
   const memoryBranchIds = Array.isArray(data.memoryBranchIds)
     ? data.memoryBranchIds.filter(value => typeof value === 'string')
-    : [];
+    : coreType === 'positronic' ? [...POSITRONIC_MEMORY_BRANCHES] : [];
   return {
     entityId: LEGACY_ENTITY_IDS[profile.id] || `character:${profile.id}`,
     characterProfileId: profile.id,
@@ -88,6 +93,7 @@ export function createCharacterIdentityRuntimeSystem({
   }
 
   const nameplates = new Map();
+  const registeredProfiles = new Map();
   let initialized = false;
 
   function attachNameplate(profile, actor, identity) {
@@ -175,6 +181,7 @@ export function createCharacterIdentityRuntimeSystem({
     const entity = existing
       ? entityManager.update(identity.entityId, entityData)
       : entityManager.create({ id: identity.entityId, ...entityData });
+    registeredProfiles.set(profile.id, identity.entityId);
 
     if (actor?.group) {
       actor.group.userData ||= {};
@@ -204,12 +211,18 @@ export function createCharacterIdentityRuntimeSystem({
   function syncAll(activeId = characterManager.getActiveId?.()) {
     const profiles = characterManager.list();
     for (const profile of profiles) syncProfile(profile, activeId);
-    for (const [profileId, entry] of nameplates) {
-      if (profiles.some(profile => profile.id === profileId)) continue;
-      entry.group.remove(entry.sprite);
-      entry.texture.dispose?.();
-      entry.material.dispose?.();
-      nameplates.delete(profileId);
+    const liveProfileIds = new Set(profiles.map(profile => profile.id));
+    for (const [profileId, entityId] of registeredProfiles) {
+      if (liveProfileIds.has(profileId)) continue;
+      const entry = nameplates.get(profileId);
+      if (entry) {
+        entry.group.remove(entry.sprite);
+        entry.texture.dispose?.();
+        entry.material.dispose?.();
+        nameplates.delete(profileId);
+      }
+      entityManager.remove?.(entityId);
+      registeredProfiles.delete(profileId);
     }
     return entityManager.list?.({ type: 'character' }) ?? [];
   }
@@ -219,6 +232,10 @@ export function createCharacterIdentityRuntimeSystem({
     syncAll(selectedId || characterManager.getActiveId?.());
   }
 
+  function handleRosterUpdate() {
+    syncAll(characterManager.getActiveId?.());
+  }
+
   return {
     priority: 28,
     initialize() {
@@ -226,6 +243,7 @@ export function createCharacterIdentityRuntimeSystem({
       initialized = true;
       syncAll();
       documentRef?.addEventListener?.('starfrontier:character-selected', handleSelection);
+      documentRef?.addEventListener?.('starfrontier:character-roster-updated', handleRosterUpdate);
       return true;
     },
     syncAll,
@@ -244,12 +262,14 @@ export function createCharacterIdentityRuntimeSystem({
     dispose() {
       if (!initialized) return;
       documentRef?.removeEventListener?.('starfrontier:character-selected', handleSelection);
+      documentRef?.removeEventListener?.('starfrontier:character-roster-updated', handleRosterUpdate);
       for (const entry of nameplates.values()) {
         entry.group.remove(entry.sprite);
         entry.texture.dispose?.();
         entry.material.dispose?.();
       }
       nameplates.clear();
+      registeredProfiles.clear();
       initialized = false;
     }
   };
