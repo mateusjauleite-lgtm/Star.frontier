@@ -45,6 +45,10 @@ export function createProceduralShip({
   const width = finiteDimension(dimensions.width, profile.width, 10, 60);
   const height = finiteDimension(dimensions.height, profile.height, 4, 22);
   const engineCount = Math.round(finiteDimension(profile.engines, 2, 1, 6));
+  const hullProfile = ['standard', 'needle', 'broad'].includes(design?.hullProfile) ? design.hullProfile : 'standard';
+  const bowBeam = hullProfile === 'needle' ? 0.22 : hullProfile === 'broad' ? 0.42 : 0.31;
+  const centerBeam = hullProfile === 'needle' ? 0.39 : hullProfile === 'broad' ? 0.56 : 0.5;
+  const aftBeam = hullProfile === 'needle' ? 0.25 : hullProfile === 'broad' ? 0.43 : 0.34;
   const armor = finiteDimension(profile.armor, 0.8, 0.5, 1.5);
   const group = new THREE.Group();
   group.name = String(name || `Procedural-${classId}-${Number(seed) >>> 0}`);
@@ -53,6 +57,7 @@ export function createProceduralShip({
     seed: Number(seed) >>> 0,
     classId: DEFAULT_PROFILES[classId] ? classId : 'scout',
     dimensions: { length, width, height },
+    hullProfile,
     engineCount
   });
 
@@ -94,12 +99,12 @@ export function createProceduralShip({
   // Main hull: tapered bow, broad center and narrowed aft section.
   const hullShape = new THREE.Shape();
   hullShape.moveTo(0, -length * 0.5);
-  hullShape.lineTo(width * 0.31, -length * 0.22);
-  hullShape.lineTo(width * 0.5, length * 0.18);
-  hullShape.lineTo(width * 0.34, length * 0.5);
-  hullShape.lineTo(-width * 0.34, length * 0.5);
-  hullShape.lineTo(-width * 0.5, length * 0.18);
-  hullShape.lineTo(-width * 0.31, -length * 0.22);
+  hullShape.lineTo(width * bowBeam, -length * 0.22);
+  hullShape.lineTo(width * centerBeam, length * 0.18);
+  hullShape.lineTo(width * aftBeam, length * 0.5);
+  hullShape.lineTo(-width * aftBeam, length * 0.5);
+  hullShape.lineTo(-width * centerBeam, length * 0.18);
+  hullShape.lineTo(-width * bowBeam, -length * 0.22);
   hullShape.closePath();
   const hullGeometry = new THREE.ExtrudeGeometry(hullShape, {
     depth: height * 0.54,
