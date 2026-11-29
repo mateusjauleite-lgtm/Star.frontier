@@ -68,3 +68,14 @@ test('naves de outro personagem não entram na frota atual', () => {
 test('rejeita estado ausente', () => {
   assert.throws(() => createShipOwnershipManager(), /estado do personagem/);
 });
+
+test('gerar uma nave no editor salva o projeto sem confirmar a nave principal', () => {
+  const { manager, saves } = setup();
+  const result = manager.createShip({ classId: 'frigate', seed: 91, select: false });
+  assert.equal(result.ok, true);
+  assert.equal(manager.getSnapshot().selectedShipId, 'aurora-7');
+  assert.ok(manager.getSnapshot().ships.some(ship => ship.id === result.ship.id));
+  assert.equal(saves(), 1);
+  assert.equal(manager.selectShip(result.ship.id).ok, true);
+  assert.equal(manager.getSnapshot().selectedShipId, result.ship.id);
+});
