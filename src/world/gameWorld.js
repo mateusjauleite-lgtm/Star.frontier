@@ -116,7 +116,7 @@ export async function createGameWorld({
     70,
     viewport.width / viewport.height,
     0.1,
-    60000 * EARTH_WORLD_SCALE_FACTOR
+    1.02 * 149_597_870_700
   );
 
   renderer = new THREE.WebGLRenderer({
