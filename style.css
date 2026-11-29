@@ -2828,3 +2828,7 @@ body * {
 #game-menu-modal .pause-memory-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #game-menu-modal .pause-memory-back-button{width:auto}
 @media(max-width:520px){#game-menu-modal{padding:0!important}.pause-memory-grid{gap:6px}.pause-memory-grid>div{padding:7px}.pause-memory-grid b{font-size:11px}}
+
+#game-menu-modal .pause-view.hidden{display:none!important}
+#game-menu-modal .pause-settings-panel.hidden{display:none!important}
+#game-menu-modal .pause-memory-panel.hidden{display:none!important}
