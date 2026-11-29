@@ -150,6 +150,7 @@ test('assumir controle manual cancela movimento autônomo sem sobrescrever o inp
   assert.equal(actor.group.position.z, -0.5);
 
   playerControlled = true;
+  assert.equal(context.alexiaCrew.getSnapshot().playerControlled, true);
   actor.core.setMovement(1, 0);
   runtime.update(0.5);
   assert.deepEqual(actor.core.snapshot().movement, { x: 1, y: 0 });

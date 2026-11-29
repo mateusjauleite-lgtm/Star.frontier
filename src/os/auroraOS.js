@@ -70,6 +70,7 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
     const profiles = rosterManager.list();
     const activeId = rosterManager.getActiveId();
     const active = rosterManager.getActive();
+    const activeCoreId = active?.data?.coreId || active?.data?.identity || (active ? 'character-core:' + active.id : '—');
     view.innerHTML = `
       <header class="aurora-page-heading">
         <div>
@@ -82,7 +83,7 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
       <section class="aurora-character-active">
         <span class="aurora-eyebrow">PERFIL SELECIONADO</span>
         <b>${escapeHtml(active?.name || 'Nenhum personagem')}</b>
-        <small>${active?.kind === 'companion' ? 'TRIPULANTE / NÚCLEO DE IA' : 'PERSONAGEM JOGÁVEL'}</small>
+        <small>${active?.kind === 'companion' ? 'TRIPULANTE / NÚCLEO DE IA' : 'PERSONAGEM JOGÁVEL'} · NÚCLEO ${escapeHtml(activeCoreId)}</small>
       </section>
       <section class="aurora-character-create">
         <form data-character-create-form>
@@ -98,15 +99,24 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
         ${profiles.map(profile => {
           const selected = profile.id === activeId;
           const companion = profile.kind === 'companion';
+          const alexiaCoreLinked = profile.id === 'alexia-crew';
+          const coreId = profile.data?.coreId || profile.data?.identity || 'character-core:' + profile.id;
+          const positronic = profile.data?.coreType === 'positronic' || profile.data?.identity === 'alexia-ai' || profile.data?.runtimeRole === 'shipboard-ai';
+          const memoryBranchCount = Array.isArray(profile.data?.memoryBranchIds)
+            ? profile.data.memoryBranchIds.length
+            : positronic ? 10 : 0;
+          const entityId = profile.id === 'player-primary' ? 'character:player'
+            : profile.id === 'alexia-crew' ? 'character:alexia' : 'character:' + profile.id;
           const savedSession = profile.data?.session;
           const savedCameraMode = savedSession?.camera?.mode === 'first-person' ? '1ª PESSOA' : '3ª PESSOA';
+          const hasPersonalInventory = Array.isArray(profile.data?.inventory?.items);
           return `
             <article class="aurora-character-card${selected ? ' is-selected' : ''}">
               <div class="aurora-character-avatar">${companion ? '✦' : '◉'}</div>
               <div class="aurora-character-info">
-                <span>${companion ? 'TRIPULANTE / IA' : 'PERSONAGEM JOGÁVEL'}</span>
+                <span>${companion ? 'TRIPULANTE / IA' : 'PERSONAGEM JOGÁVEL'}${alexiaCoreLinked ? ' · NÚCLEO ÚNICO / CORPO VINCULADO' : ''}</span>
                 <b>${escapeHtml(profile.name)}</b>
-                <small>${savedSession ? `SESSÃO PERSISTIDA · CÂMERA ${savedCameraMode}${savedSession.hudLayout ? ' · HUD INDIVIDUAL' : ''}` : 'SESSÃO AINDA NÃO INICIADA'} · ${escapeHtml(profile.id)}</small>
+                <small>ENTITY ${escapeHtml(entityId)} · CORE ${escapeHtml(coreId)}${memoryBranchCount ? ' · ' + memoryBranchCount + ' RAMIFICAÇÕES DE MEMÓRIA' : ' · MEMÓRIA PRIVADA'} · ${savedSession ? `SESSÃO PERSISTIDA · CÂMERA ${savedCameraMode}${savedSession.hudLayout ? ' · HUD INDIVIDUAL' : ''}` : 'SESSÃO AINDA NÃO INICIADA'}${hasPersonalInventory ? ' · INVENTÁRIO INDIVIDUAL' : ''} · ID ${escapeHtml(profile.id)}</small>
               </div>
               <button type="button" class="aurora-action-button${selected ? ' secondary' : ''}" data-character-select="${escapeHtml(profile.id)}" ${selected ? 'disabled' : ''}>
                 ${selected ? 'SELECIONADO' : 'SELECIONAR'}
@@ -114,7 +124,7 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
             </article>`;
         }).join('')}
       </section>
-      <p class="aurora-footnote">A seleção e a identidade já são salvas individualmente. A migração do modelo 3D, câmera, HUD, controles e núcleo positrônico para sessões independentes será concluída na próxima etapa do Runtime.</p>
+      <p class="aurora-footnote">Cada perfil tem uma entidade e um núcleo identificados por ID. As referências das ramificações de memória ficam associadas ao núcleo proprietário; o conteúdo não é compartilhado entre personagens.</p>
       <p class="aurora-character-feedback" role="status" aria-live="polite"></p>
     `;
 

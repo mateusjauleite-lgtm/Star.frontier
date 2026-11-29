@@ -200,3 +200,34 @@ test('chat da Alexia encaminha comandos curtos ao corpo físico sem criar outro 
   assert.deepEqual(calls[1], ['stop']);
   assert.equal(computer.onboardAI.snapshot().crew.status, 'online');
 });
+
+test('Alexia consulta o estado do próprio corpo e respeita o controle manual do jogador', () => {
+  const computer = createShipComputer();
+  computer.boot();
+  const crew = {
+    id: 'character:alexia',
+    status: 'online',
+    moving: false,
+    playerControlled: true,
+    position: { x: 12.4, y: 8.9, z: -31.2 },
+    character: { health: 82, stamina: 67, mode: 'on-foot', grounded: true }
+  };
+  computer.onboardAI.bindCrewController({
+    getSnapshot: () => crew,
+    move: () => ({ accepted: false, reason: 'player-control-active' }),
+    stop: () => ({ accepted: true, moving: false })
+  });
+
+  const status = computer.onboardAI.processMessage('Alexia, como você está?');
+  assert.equal(status.ok, true);
+  assert.equal(status.intent, 'crew-status');
+  assert.match(status.response, /controle manual do jogador/i);
+  assert.match(status.response, /integridade 82%/i);
+  assert.match(status.response, /reserva física 67%/i);
+  assert.match(status.response, /X 12\.4, Y 8\.9, Z -31\.2/);
+
+  const movement = computer.onboardAI.processMessage('Alexia, caminhe para frente');
+  assert.equal(movement.ok, true);
+  assert.equal(movement.intent, 'crew-move-paused');
+  assert.equal(movement.result.reason, 'player-control-active');
+});

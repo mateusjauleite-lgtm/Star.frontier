@@ -107,3 +107,40 @@ test('removes the selection listener and persists the active session on disposal
   assert.equal(manager.get(profile.id).data.session.saved, true);
   assert.equal(documentRef.listeners.has('starfrontier:character-selected'), false);
 });
+
+
+test('preserva referencial e posição próprios ao alternar entre jogador na Terra e Alexia na nave', () => {
+  const first = { id: 'player-primary', name: 'Explorador', data: {} };
+  const second = { id: 'alexia-crew', name: 'Alexia', data: { session: { frame: 'ship', position: { x: 2, y: 8, z: -18 } } } };
+  const manager = createManager([first, second], first.id);
+  const actors = {
+    [first.id]: { id: 'player', frame: 'world', position: { x: 120, y: 4, z: -90 } },
+    [second.id]: { id: 'alexia', frame: 'ship', position: { x: 2, y: 8, z: -18 } }
+  };
+  const documentRef = createDocumentMock();
+  const system = createCharacterActorRuntimeSystem({
+    manager,
+    documentRef,
+    resolveActor: profile => actors[profile.id],
+    captureSession: actor => ({ frame: actor.frame, position: { ...actor.position } }),
+    restoreSession: (actor, session) => {
+      if (!session) return;
+      actor.frame = session.frame;
+      actor.position = { ...session.position };
+    }
+  });
+
+  system.initialize();
+  documentRef.dispatch('starfrontier:character-selected', { profile: second });
+  assert.equal(actors[first.id].frame, 'world');
+  assert.deepEqual(manager.get(first.id).data.session.position, { x: 120, y: 4, z: -90 });
+  assert.equal(actors[second.id].frame, 'ship');
+  assert.deepEqual(actors[second.id].position, { x: 2, y: 8, z: -18 });
+
+  documentRef.dispatch('starfrontier:character-selected', { profile: first });
+  assert.equal(actors[first.id].frame, 'world');
+  assert.deepEqual(actors[first.id].position, { x: 120, y: 4, z: -90 });
+  assert.equal(actors[second.id].frame, 'ship');
+  assert.deepEqual(manager.get(second.id).data.session.position, { x: 2, y: 8, z: -18 });
+  system.dispose();
+});
