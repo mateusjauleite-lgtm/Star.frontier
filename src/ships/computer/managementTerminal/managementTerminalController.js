@@ -43,7 +43,7 @@ export function createShipManagementTerminalController({
   let present = false;
   let interactionAvailable = false;
   let opened = false;
-  let selectedModuleId = modules[0]?.id ?? 'navigation';
+  let selectedModuleId = 'overview';
   let moduleData = null;
   let unsubscribe = null;
 
@@ -58,6 +58,7 @@ export function createShipManagementTerminalController({
   });
 
   function refreshSelectedModule() {
+    if (selectedModuleId === 'overview') { moduleData = null; return moduleData; }
     const module = modules.find(item => item.id === selectedModuleId);
     if (!module) {
       moduleData = { available: false, label: 'MÓDULO DESCONHECIDO', message: 'Módulo não registrado.' };
@@ -89,7 +90,7 @@ export function createShipManagementTerminalController({
   }
 
   function selectModule(moduleId) {
-    if (!modules.some(module => module.id === moduleId)) return false;
+    if (moduleId !== 'overview' && !modules.some(module => module.id === moduleId)) return false;
     selectedModuleId = moduleId;
     renderer.selectModule?.(moduleId);
     refreshSelectedModule();
