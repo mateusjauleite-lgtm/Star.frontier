@@ -28,7 +28,7 @@ import { loadPositronicKernel } from './character/positronic/positronicKernel.js
 import { createCharacterAudio } from './character/characterAudio.js';
 import { createShipAudio } from './ships/shipAudio.js';
 import { audioManager } from './systems/audioManager.js';
-import { createCharacterEquipmentSystem } from './inventory/characterEquipment.js';
+import { createCharacterEquipmentProfileManager } from './inventory/characterEquipmentProfiles.js';
 const DILITHIUM_ORE_ITEM_ID = 'ore.dilithium.raw';
 import { isPilotConsoleInRange, attachCharacterToPilotConsole, returnCharacterToDeck, PILOT_CONSOLE_LOCAL_POSITION } from './ships/bridge/commandBridge.js';
 import { saveState as save, loadState as load } from './core/storage.js';
@@ -1181,7 +1181,14 @@ async function startGame() {
               inWorldFrame: characterInWorldFrame,
               worldVelocity: characterInWorldFrame
                 ? { x: characterWorldVelocity.x, y: characterWorldVelocity.y, z: characterWorldVelocity.z }
-                : null
+                : null,
+              camera: {
+                mode: characterCameraMode,
+                pitch: characterPitch,
+                groundYaw: groundCameraYaw,
+                groundPitch: groundCameraPitch
+              },
+              hudLayout: captureHudLayout('character')
             };
           },
           restoreSession: (actor, session) => {
@@ -1234,6 +1241,7 @@ async function startGame() {
             characterWeaponController = actor.weapon || null;
             characterPhysics = actor.physics || null;
             activeCharacterProfileId = profile.id;
+            characterEquipment.setActiveProfile(profile);
             const session = profile.data?.session || null;
             characterInWorldFrame = session
               ? Boolean(session.inWorldFrame)
@@ -1252,6 +1260,15 @@ async function startGame() {
               scene.attach(actor.group);
             }
             characterYaw = actor.group?.rotation?.y ?? characterYaw;
+            const cameraSession = profile.data?.session?.camera;
+            characterCameraMode = cameraSession?.mode === 'first-person' ? 'first-person' : 'third-person';
+            characterPitch = Number.isFinite(cameraSession?.pitch) ? cameraSession.pitch : 0;
+            groundCameraYaw = Number.isFinite(cameraSession?.groundYaw) ? cameraSession.groundYaw : 0;
+            groundCameraPitch = Number.isFinite(cameraSession?.groundPitch) ? cameraSession.groundPitch : 0;
+            cameraRuntimeInput?.setCharacterMode(characterCameraMode);
+            updateCharacterCameraButton();
+            const savedHudLayout = profile.data?.session?.hudLayout || state.settings?.characterHudLayout || {};
+            applyHudLayout('character', savedHudLayout);
             characterControls?.reset?.();
             characterCameraInitialized = false;
             updateCharacterHUD();
@@ -3585,12 +3602,14 @@ function showInventoryTab(tab) {
     button.classList.toggle('active', button.dataset.inventoryTab === tab);
   });
 }
-const characterEquipment = createCharacterEquipmentSystem(state, {
+const characterEquipment = createCharacterEquipmentProfileManager({
+  manager: getCharacterManager(),
+  legacyState: state,
   applyVisual(slot, itemId) {
     if (characterModel) characterModel.setEquipment(slot, itemId);
   },
-  onChange() {
-    characterAudio.playEquip();
+  onChange(snapshot, { reason } = {}) {
+    if (reason === 'change') characterAudio.playEquip();
     renderClothing();
     renderInventory();
     characterCore.setEquipment('suit', characterEquipment.equippedItem('torso')?.itemId || null);
@@ -4131,6 +4150,10 @@ function readHudLayout(scope, profile = hudEditorPilotProfile) {
   if (scope === 'character' && hudEditorWorkingLayouts?.character !== undefined) {
     return cloneHudData(hudEditorWorkingLayouts.character);
   }
+  if (scope === 'character') {
+    const saved = getCharacterManager().getActive()?.data?.session?.hudLayout;
+    if (saved && typeof saved === 'object') return cloneHudData(saved);
+  }
   if (scope === 'pilot') {
     return hudEditorWorkingLayouts?.pilot?.[profile] !== undefined
       ? cloneHudData(hudEditorWorkingLayouts.pilot[profile])
@@ -4361,6 +4384,19 @@ function finishCharacterHudEditing({ saveChanges = false, reset = false } = {}) 
       hudEditorWorkingLayouts.character = captureHudLayout('character');
     }
     state.settings.characterHudLayout = hudEditorWorkingLayouts.character;
+    const characterManager = getCharacterManager();
+    const activeCharacter = characterManager.getActive();
+    if (activeCharacter) {
+      characterManager.update(activeCharacter.id, {
+        data: {
+          ...activeCharacter.data,
+          session: {
+            ...(activeCharacter.data?.session || {}),
+            hudLayout: cloneHudData(hudEditorWorkingLayouts.character)
+          }
+        }
+      });
+    }
     for (const profile of PILOT_HUD_PROFILES) {
       pilotHudProfiles.setLayout(profile.id, hudEditorWorkingLayouts.pilot[profile.id] || {});
     }

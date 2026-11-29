@@ -43,6 +43,13 @@ on:
       - feature/alexia-positronic-crew-screen
       - feature/alexia-positronic-console-gameplay-integration
       - feature/alexia-positronic-character-inventory
+      - feature/character-inventory-profiles
+      - feature/alexia-embodied-awareness
+      - feature/character-manager-persistence
+      - feature/character-roster-aurora-os
+      - feature/character-actor-session-runtime
+      - feature/character-presentation-profiles
+      - feature/entity-registry-session-isolation-nameplates
   pull_request:
     branches:
       - feature/alexia-chat-core
@@ -71,6 +78,14 @@ on:
       - feature/alexia-positronic-memory-cpp
       - feature/alexia-positronic-console-gameplay-integration
       - feature/alexia-positronic-interaction-proximity
+      - feature/alexia-positronic-gameplay
+      - feature/character-manager-persistence
+      - feature/character-roster-aurora-os
+      - feature/character-actor-session-runtime
+      - feature/character-presentation-profiles
+      - feature/character-inventory-profiles
+      - feature/alexia-embodied-awareness
+      - feature/entity-registry-session-isolation-nameplates
   workflow_dispatch:
 
 permissions:
