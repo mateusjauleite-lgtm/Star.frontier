@@ -2686,31 +2686,74 @@ body * {
 }
 
 
-/* Menu circular contextual da tripulante Alexia */
-.crew-wheel {
-  position:fixed; z-index:80; width:184px; height:184px; transform:translate(-50%,-50%);
-  border:1px solid rgba(73,220,255,.52); border-radius:50%;
-  background:radial-gradient(circle,rgba(7,27,45,.97) 0 42%,rgba(5,18,32,.94) 70%);
-  box-shadow:0 0 24px rgba(32,190,255,.2),inset 0 0 24px rgba(32,190,255,.08);
-  color:#dff8ff; pointer-events:auto; backdrop-filter:blur(8px);
+/* Painel de controle da tripulante Alexia integrado ao Ship Computer */
+.crew-control-screen {
+  position:fixed; inset:0; z-index:120; display:flex; align-items:stretch; justify-content:center;
+  padding:clamp(8px,2.2vw,24px); background:rgba(2,9,19,.94); backdrop-filter:blur(12px);
+  color:#dff8ff; pointer-events:auto;
 }
-.crew-wheel.hidden,.crew-confirm.hidden { display:none !important; }
-.crew-wheel-title { position:absolute; left:50%; top:22px; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:3px; color:#73e8ff; font-size:11px; font-weight:900; letter-spacing:.12em; }
-.crew-wheel-title small { color:#789dad; font-size:7px; letter-spacing:.18em; }
-.crew-wheel-option { position:absolute; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; width:68px; height:68px; border:1px solid rgba(73,220,255,.45); border-radius:50%; background:rgba(9,49,70,.94); color:#bdefff; font-size:20px; }
-.crew-wheel-option span { font-size:8px; font-weight:900; letter-spacing:.08em; }
-.crew-wheel-option small { font-size:6px; color:#789dad; }
-.crew-follow { left:10px; bottom:18px; }
-.crew-console { right:10px; bottom:18px; }
-.crew-wheel-option:disabled { opacity:.48; filter:saturate(.5); }
-.crew-wheel-close { position:absolute; top:8px; right:12px; width:27px; height:27px; border:1px solid rgba(73,220,255,.3); border-radius:50%; background:rgba(10,35,53,.9); color:#bdefff; font-size:18px; }
-.crew-confirm { position:absolute; z-index:2; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:9px; padding:15px; border-radius:50%; background:rgba(3,15,28,.97); text-align:center; }
-.crew-confirm b { color:#73e8ff; font-size:10px; letter-spacing:.1em; }
-.crew-confirm-description { color:#b9d5e2; font-size:9px; }
-.crew-confirm div { display:flex; gap:6px; }
-.crew-confirm button { min-height:29px; padding:4px 8px; border:1px solid rgba(73,220,255,.45); border-radius:7px; background:rgba(9,49,70,.95); color:#dff8ff; font-size:8px; font-weight:800; }
-.crew-wheel.is-confirming .crew-wheel-option,.crew-wheel.is-confirming .crew-wheel-title,.crew-wheel.is-confirming .crew-wheel-close { visibility:hidden; }
-
+.crew-control-screen.hidden { display:none !important; }
+.crew-control-shell {
+  width:min(100%,980px); height:100%; min-height:0; display:flex; flex-direction:column;
+  overflow:hidden; border:1px solid rgba(73,220,255,.38); border-radius:16px;
+  background:linear-gradient(155deg,rgba(8,29,48,.99),rgba(3,13,27,.99));
+  box-shadow:0 0 34px rgba(32,190,255,.16),inset 0 0 30px rgba(32,190,255,.035);
+}
+.crew-control-header,.crew-control-footer {
+  flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding:14px 18px; border-bottom:1px solid rgba(73,220,255,.18);
+}
+.crew-control-brand h2 { margin:4px 0 0; color:#e8faff; font-size:clamp(17px,3vw,23px); letter-spacing:.12em; }
+.crew-control-brand h2 small { display:block; margin-top:3px; color:#82c6d9; font-size:8px; letter-spacing:.16em; }
+.crew-control-kicker { color:#63dff8; font-size:8px; font-weight:900; letter-spacing:.17em; }
+.crew-control-header-actions { display:flex; align-items:center; gap:12px; }
+.crew-control-link { color:#91edc1; font-size:8px; font-weight:900; letter-spacing:.1em; white-space:nowrap; }
+.crew-control-link.is-disconnected { color:#ff9c9c; }
+.crew-control-close { width:36px; height:36px; border:1px solid rgba(73,220,255,.35); border-radius:9px; background:rgba(9,49,70,.8); color:#dff8ff; font-size:22px; }
+.crew-control-scroll { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:clamp(14px,3vw,26px); scrollbar-width:thin; scrollbar-color:rgba(73,220,255,.55) rgba(5,18,32,.8); }
+.crew-control-scroll::-webkit-scrollbar { width:7px; }
+.crew-control-scroll::-webkit-scrollbar-track { background:rgba(5,18,32,.8); border-radius:8px; }
+.crew-control-scroll::-webkit-scrollbar-thumb { background:rgba(73,220,255,.5); border-radius:8px; }
+.crew-control-identity { display:flex; align-items:center; gap:18px; padding:18px; border:1px solid rgba(73,220,255,.22); border-radius:13px; background:linear-gradient(110deg,rgba(10,58,79,.5),rgba(5,22,39,.48)); }
+.crew-control-avatar { width:66px; height:66px; flex:0 0 66px; display:grid; place-items:center; border:1px solid rgba(73,220,255,.55); border-radius:14px; background:radial-gradient(circle,rgba(40,173,205,.25),rgba(5,22,39,.9)); color:#a9f1ff; font-size:30px; font-weight:300; box-shadow:inset 0 0 22px rgba(73,220,255,.12); }
+.crew-control-identity-copy h3 { margin:3px 0; color:#f0fcff; font-size:24px; }
+.crew-control-identity-copy p { margin:0 0 8px; color:#91adbd; font-size:11px; }
+.crew-control-state { color:#ffbd82; font-size:8px; font-weight:900; letter-spacing:.1em; }
+.crew-control-state.is-online { color:#91edc1; }
+.crew-control-section { margin-top:20px; }
+.crew-control-section-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:10px; margin-bottom:10px; }
+.crew-control-section-heading h3 { margin:4px 0 0; color:#e5f8ff; font-size:16px; }
+.crew-control-readout { color:#8aa9b9; font-size:8px; font-weight:800; letter-spacing:.08em; text-align:right; }
+.crew-control-systems { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+.crew-control-systems article { display:flex; align-items:center; gap:10px; min-width:0; padding:12px; border:1px solid rgba(73,220,255,.16); border-radius:10px; background:rgba(6,24,41,.72); }
+.crew-control-systems article>b { color:#4e9db6; font-size:10px; }
+.crew-control-systems article span { display:flex; flex:1; flex-direction:column; min-width:0; gap:3px; }
+.crew-control-systems strong { color:#dff8ff; font-size:11px; }
+.crew-control-systems small { color:#7899aa; font-size:8px; }
+.crew-control-systems em { color:#90a7b3; font-size:7px; font-style:normal; font-weight:900; text-align:right; }
+.crew-control-systems em.is-online { color:#91edc1; }
+.crew-control-systems em.is-fault { color:#ff9c9c; }
+.crew-control-actions>p { color:#91adbd; font-size:10px; line-height:1.5; }
+.crew-control-buttons { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.crew-control-button { min-height:52px; display:flex; align-items:center; justify-content:center; gap:9px; padding:10px; border:1px solid rgba(73,220,255,.45); border-radius:10px; background:linear-gradient(145deg,rgba(10,67,91,.95),rgba(5,27,47,.98)); color:#dff8ff; font-size:12px; font-weight:900; letter-spacing:.08em; }
+.crew-control-button.primary.is-active,.crew-control-button.secondary.is-active { border-color:rgba(84,230,160,.8); color:#a5f3c7; background:rgba(10,52,42,.8); }
+.crew-control-button:disabled { opacity:.42; filter:saturate(.45); }
+.crew-control-feedback { min-height:16px; color:#78a6b9 !important; font-size:9px !important; }
+.crew-control-footer { border-top:1px solid rgba(73,220,255,.16); border-bottom:0; color:#62889b; font-size:7px; font-weight:800; letter-spacing:.1em; }
+@media(max-width:560px) {
+  .crew-control-screen { padding:0; }
+  .crew-control-shell { border-radius:0; border-left:0; border-right:0; }
+  .crew-control-header { padding:12px; }
+  .crew-control-header-actions { gap:7px; }
+  .crew-control-link { font-size:7px; }
+  .crew-control-identity { gap:12px; padding:13px; }
+  .crew-control-avatar { width:54px; height:54px; flex-basis:54px; }
+  .crew-control-identity-copy h3 { font-size:20px; }
+  .crew-control-identity-copy p { font-size:9px; }
+  .crew-control-systems { grid-template-columns:1fr; }
+  .crew-control-buttons { grid-template-columns:1fr; }
+  .crew-control-footer { padding:10px 12px; font-size:6px; }
+}
 
 /* Trem de pouso independente do comando de orientação de pouso. */
 #flight-controls #landing-gear-btn { width:100%; min-height:58px; }

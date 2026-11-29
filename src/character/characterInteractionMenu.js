@@ -1,91 +1,164 @@
 /**
- * Contextual circular action menu for nearby crew members.
- * The menu is anchored to the crew member's projected screen position.
+ * Full-screen crew control panel connected to the Ship Computer's single
+ * positronic crew controller. The contextual circle is intentionally removed.
  */
-export function createCharacterInteractionMenu({ root, camera, actor, onConfirm }) {
-  if (!root || !camera || !actor) throw new TypeError('Menu de tripulante sem dependências.');
-  const menu = document.createElement('section');
-  menu.className = 'crew-wheel hidden';
-  menu.setAttribute('aria-label', 'Interação com Alexia');
-  menu.innerHTML = `
-    <div class="crew-wheel-title">ALEXIA <small>INTERAÇÃO</small></div>
-    <button class="crew-wheel-option crew-follow" type="button" data-action="follow" aria-label="Seguir jogador">↗<span>SEGUIR</span></button>
-    <button class="crew-wheel-option crew-console" type="button" disabled aria-label="Ocupar console e trabalhar">⌘<span>OCUPAR CONSOLE</span><small>EM BREVE</small></button>
-    <button class="crew-wheel-close" type="button" aria-label="Fechar menu">×</button>
-    <div class="crew-confirm hidden" role="dialog" aria-label="Confirmar ação">
-      <b>CONFIRMAR AÇÃO?</b>
-      <span class="crew-confirm-description">Alexia seguirá você.</span>
-      <div><button type="button" data-confirm="yes">CONFIRMAR</button><button type="button" data-confirm="back">VOLTAR</button></div>
+export function createCharacterInteractionMenu({ root, camera, actor, onConfirm, isConnected = () => true }) {
+  if (!root || !camera || !actor) throw new TypeError('Painel de tripulante sem dependências.');
+
+  const panel = document.createElement('section');
+  panel.className = 'crew-control-screen hidden';
+  panel.setAttribute('aria-label', 'Controle da tripulante Alexia');
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-modal', 'true');
+  panel.innerHTML = `
+    <div class="crew-control-shell">
+      <header class="crew-control-header">
+        <div class="crew-control-brand">
+          <span class="crew-control-kicker">SHIP COMPUTER // AURORA-7</span>
+          <h2>ALEXIA <small>CONTROLE DE TRIPULANTE</small></h2>
+        </div>
+        <div class="crew-control-header-actions">
+          <span class="crew-control-link" data-crew-link>● LINK SHIP COMPUTER</span>
+          <button class="crew-control-close" type="button" aria-label="Fechar painel">×</button>
+        </div>
+      </header>
+      <div class="crew-control-scroll">
+        <section class="crew-control-identity">
+          <div class="crew-control-avatar" aria-hidden="true">A</div>
+          <div class="crew-control-identity-copy">
+            <span class="crew-control-kicker">UNIDADE DE TRIPULAÇÃO</span>
+            <h3>Alexia</h3>
+            <p>Android positrônico · Núcleo único conectado ao Ship Computer</p>
+            <span class="crew-control-state" data-crew-state>● NÚCLEO DESLIGADO</span>
+          </div>
+        </section>
+
+        <section class="crew-control-section">
+          <div class="crew-control-section-heading">
+            <div><span class="crew-control-kicker">ESTADO OPERACIONAL</span><h3>Sistemas positrônicos</h3></div>
+            <span class="crew-control-readout" data-crew-diagnostic>AGUARDANDO INICIALIZAÇÃO</span>
+          </div>
+          <div class="crew-control-systems">
+            <article><b>01</b><span><strong>Raciocínio</strong><small>Processamento e decisão</small></span><em data-crew-branch="reasoning">STANDBY</em></article>
+            <article><b>02</b><span><strong>Memória</strong><small>Memória distribuída e persistente</small></span><em data-crew-branch="memory">STANDBY</em></article>
+            <article><b>03</b><span><strong>Mobilidade</strong><small>Controle do corpo físico</small></span><em data-crew-branch="mobility">STANDBY</em></article>
+            <article><b>04</b><span><strong>Comunicação</strong><small>Vínculo com o Ship Computer</small></span><em data-crew-branch="communication">STANDBY</em></article>
+          </div>
+        </section>
+
+        <section class="crew-control-section crew-control-actions">
+          <div class="crew-control-section-heading">
+            <div><span class="crew-control-kicker">COMANDOS DO COMPUTADOR</span><h3>Controle da Alexia</h3></div>
+          </div>
+          <p>Os comandos abaixo atuam no mesmo núcleo positrônico. Acompanhar permanece independente do acionamento.</p>
+          <div class="crew-control-buttons">
+            <button class="crew-control-button primary" type="button" data-crew-action="power">⏻ <span>LIGAR NÚCLEO</span></button>
+            <button class="crew-control-button secondary" type="button" data-crew-action="follow" disabled>↗ <span>SEGUIR JOGADOR</span></button>
+          </div>
+          <p class="crew-control-feedback" data-crew-feedback>Conectado ao Ship Computer. Aguardando comando do operador.</p>
+        </section>
+      </div>
+      <footer class="crew-control-footer">
+        <span>AURORA OS · POSITRONIC CREW MANAGEMENT</span>
+        <span>CONTROLE LOCAL // SHIP COMPUTER</span>
+      </footer>
     </div>`;
-  root.appendChild(menu);
 
-  const confirmPanel = menu.querySelector('.crew-confirm');
-  const followButton = menu.querySelector('.crew-follow');
-  const confirmDescription = menu.querySelector('.crew-confirm-description');
-  let selectedAction = null;
+  root.appendChild(panel);
+  const closeButton = panel.querySelector('.crew-control-close');
+  const powerButton = panel.querySelector('[data-crew-action="power"]');
+  const followButton = panel.querySelector('[data-crew-action="follow"]');
+  const stateLabel = panel.querySelector('[data-crew-state]');
+  const diagnosticLabel = panel.querySelector('[data-crew-diagnostic]');
+  const feedback = panel.querySelector('[data-crew-feedback]');
+  const branchLabels = new Map([...panel.querySelectorAll('[data-crew-branch]')]
+    .map(element => [element.dataset.crewBranch, element]));
+  let powered = false;
   let following = false;
+  let diagnostics = null;
 
-  function syncFollowAction() {
-    const action = following ? 'stop-follow' : 'follow';
-    followButton.dataset.action = action;
-    followButton.setAttribute('aria-label', following ? 'Parar de seguir' : 'Seguir jogador');
-    followButton.querySelector('span').textContent = following ? 'PARAR DE SEGUIR' : 'SEGUIR';
-    confirmDescription.textContent = following
-      ? 'Alexia permanecerá onde está.'
-      : 'Alexia seguirá você.';
+  function setPowered(value) {
+    powered = Boolean(value);
+    powerButton.querySelector('span').textContent = powered ? 'DESLIGAR NÚCLEO' : 'LIGAR NÚCLEO';
+    powerButton.classList.toggle('is-active', powered);
+    followButton.disabled = !powered;
+    stateLabel.textContent = powered ? '● NÚCLEO OPERACIONAL' : '● NÚCLEO DESLIGADO';
+    stateLabel.classList.toggle('is-online', powered);
+    if (!powered) setFollowing(false);
+    if (!diagnostics) {
+      diagnosticLabel.textContent = powered ? 'INICIALIZAÇÃO CONCLUÍDA' : 'AGUARDANDO INICIALIZAÇÃO';
+    }
   }
 
   function setFollowing(value) {
     following = Boolean(value);
-    syncFollowAction();
+    followButton.querySelector('span').textContent = following ? 'PARAR DE SEGUIR' : 'SEGUIR JOGADOR';
+    followButton.classList.toggle('is-active', following);
+    feedback.textContent = following
+      ? 'Acompanhamento ativo. Alexia seguirá a posição do jogador.'
+      : powered
+        ? 'Núcleo ativo. Aguardando comando de acompanhamento.'
+        : 'Conectado ao Ship Computer. Aguardando comando do operador.';
+  }
+
+  function setDiagnostics(report) {
+    diagnostics = report || null;
+    const checks = new Map((report?.checks || []).map(item => [item.id, item]));
+    const branches = report?.branches || {};
+    for (const [id, element] of branchLabels) {
+      const result = checks.get('branch:' + id);
+      const status = branches[id] || (result?.ok ? 'online' : result ? 'fault' : 'standby');
+      element.textContent = status.toUpperCase();
+      element.classList.toggle('is-online', status === 'online');
+      element.classList.toggle('is-fault', status === 'fault' || status === 'degraded');
+    }
+    const findings = report?.findings?.length || 0;
+    diagnosticLabel.textContent = findings
+      ? 'OPERACIONAL · ' + findings + ' AVISO(S)'
+      : report ? 'AUTODIAGNÓSTICO APROVADO' : 'AGUARDANDO INICIALIZAÇÃO';
+    feedback.textContent = findings
+      ? 'Núcleo ativo com avisos de diagnóstico. Consulte os estados das ramificações.'
+      : report ? 'Autodiagnóstico concluído. A Alexia está conectada ao Ship Computer.'
+        : feedback.textContent;
+  }
+
+  function setConnection(connected) {
+    const link = panel.querySelector('[data-crew-link]');
+    link.textContent = connected ? '● LINK SHIP COMPUTER' : '○ LINK INDISPONÍVEL';
+    link.classList.toggle('is-disconnected', !connected);
   }
 
   function close() {
-    menu.classList.add('hidden');
-    confirmPanel.classList.add('hidden');
-    menu.classList.remove('is-confirming');
-    selectedAction = null;
+    panel.classList.add('hidden');
   }
 
   function open() {
-    menu.classList.remove('hidden');
-    confirmPanel.classList.add('hidden');
-    menu.classList.remove('is-confirming');
-    selectedAction = null;
-    updatePosition();
+    panel.classList.remove('hidden');
+    setConnection(Boolean(isConnected?.()));
+    setPowered(powered);
   }
 
   function updatePosition() {
-    if (menu.classList.contains('hidden')) return;
-    actor.updateWorldMatrix(true, false);
-    const point = actor.getWorldPosition(actor.position.clone());
-    point.y += 1.05;
-    point.project(camera);
-    const rect = root.getBoundingClientRect();
-    const x = (point.x * 0.5 + 0.5) * rect.width;
-    const y = (-point.y * 0.5 + 0.5) * rect.height;
-    menu.style.left = Math.max(92, Math.min(rect.width - 92, x)) + 'px';
-    menu.style.top = Math.max(110, Math.min(rect.height - 100, y)) + 'px';
+    // Full-screen panel; it is no longer positioned over the character.
   }
 
+  powerButton.addEventListener('click', () => {
+    onConfirm?.(powered ? 'power-off' : 'power-on');
+  });
   followButton.addEventListener('click', () => {
-    selectedAction = followButton.dataset.action;
-    syncFollowAction();
-    confirmPanel.classList.remove('hidden');
-    menu.classList.add('is-confirming');
+    if (powered) onConfirm?.(following ? 'stop-follow' : 'follow');
   });
-  menu.querySelector('[data-confirm="back"]').addEventListener('click', () => {
-    selectedAction = null;
-    confirmPanel.classList.add('hidden');
-    menu.classList.remove('is-confirming');
+  closeButton.addEventListener('click', close);
+  panel.addEventListener('click', event => {
+    if (event.target === panel) close();
   });
-  menu.querySelector('[data-confirm="yes"]').addEventListener('click', () => {
-    if (selectedAction) onConfirm?.(selectedAction);
-    close();
-  });
-  menu.querySelector('.crew-wheel-close').addEventListener('click', close);
 
-  syncFollowAction();
+  setPowered(false);
+  setConnection(true);
 
-  return Object.freeze({ open, close, updatePosition, setFollowing, dispose: () => menu.remove(), isOpen: () => !menu.classList.contains('hidden') });
+  return Object.freeze({
+    open, close, updatePosition, setFollowing, setPowered, setDiagnostics, setConnection,
+    dispose: () => panel.remove(),
+    isOpen: () => !panel.classList.contains('hidden')
+  });
 }
