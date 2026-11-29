@@ -1179,7 +1179,15 @@ async function startGame() {
             if (previousActor && previousActor !== alexiaCharacter && previousActor.group) {
               previousActor.group.visible = false;
             }
+            if (playerCharacterModel?.group && actor.group !== playerCharacterModel.group) {
+              playerCharacterModel.group.visible = false;
+            }
+            for (const otherActor of runtimeCharacterActors.values()) {
+              if (otherActor !== actor && otherActor.group) otherActor.group.visible = false;
+            }
+            if (alexiaCharacter?.group) alexiaCharacter.group.visible = true;
             if (actor.group) actor.group.visible = true;
+            actor.core?.setMovement?.(0, 0);
             characterModel = actor.model || playerCharacterModel;
             characterCore = actor.core;
             characterAnimator = actor.animator;
@@ -1191,8 +1199,10 @@ async function startGame() {
               characterWorldGrounded = true;
               characterWorldVelocity.set(0, 0, 0);
             } else {
-              characterInWorldFrame = Boolean(profile.data?.session?.inWorldFrame);
-              characterWorldGrounded = Boolean(profile.data?.session?.grounded ?? true);
+              characterInWorldFrame = profile.data?.session
+                ? Boolean(profile.data.session.inWorldFrame)
+                : (previousProfile ? (previousProfile.id === 'alexia-crew' ? false : characterInWorldFrame) : false);
+              characterWorldGrounded = Boolean(profile.data?.session?.grounded ?? characterWorldGrounded ?? true);
               if (!characterInWorldFrame && characterDeckFrame && actor.group.parent !== characterDeckFrame) {
                 characterDeckFrame.attach(actor.group);
               }
@@ -1508,6 +1518,11 @@ async function startGame() {
     lightingConsoleInteractionAvailable = false;
     lightingConsoleActive = false;
     characterModel = null;
+    playerCharacterModel = null;
+    playerCharacterAnimator = null;
+    playerCharacterWeaponController = null;
+    playerCharacterPhysics = null;
+    alexiaCharacter = null;
     characterAnimator = null;
     characterPhysics = null;
     asteroids = [];
@@ -1538,6 +1553,8 @@ function addShipBox(parent, geometry, material, position, rotation = { x: 0, y: 
 }
 
 async function init3D() {
+  for (const actor of runtimeCharacterActors.values()) actor?.dispose?.();
+  runtimeCharacterActors.clear();
   const world = await createGameWorld({
     THREE,
     state,
