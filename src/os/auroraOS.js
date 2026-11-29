@@ -11,7 +11,7 @@ const APP_ITEMS = [
   { id: 'play', icon: '🚀', title: 'Hangar orbital', detail: 'Iniciar missão e acessar a nave' },
   { id: 'story', icon: '✦', title: 'História', detail: 'Campanha e registros narrativos' },
   { id: 'character', icon: '◉', title: 'Personagem', detail: 'Perfil do explorador' },
-  { id: 'ships', icon: '▱', title: 'Naves', detail: 'Nave e equipamentos' },
+  { id: 'ships', icon: '▱', title: 'Naves', detail: 'Frota pessoal, posse e edição de naves' },
   { id: 'lighting', icon: '☼', title: 'Iluminação', detail: 'Controle das luzes dos quatro decks' },
   { id: 'shop', icon: '◇', title: 'Loja', detail: 'Equipamentos e recursos' },
   { id: 'settings', icon: '⚙', title: 'Configurações', detail: 'Gráficos e controles' }
