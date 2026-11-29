@@ -1,9 +1,36 @@
 // Núcleo único da Alexia, supervisionado pelo Ship Computer.
 // Conversa, voz, conhecimento e telemetria usam o mesmo processador.
-const DATABASE_VERSION = 2;
+const DATABASE_VERSION = 3;
 const REPAIR_COMMAND_PREFIXES = ['repair', 'restore', 'reconcile'];
 const HISTORY_LIMIT = 300;
 const KNOWLEDGE_LIMIT = 500;
+const MEMORY_LIMIT_PER_BRANCH = 300;
+const SHARED_MEMORY_LIMIT = 150;
+const MEMORY_BRANCHES = Object.freeze([
+  'reasoning', 'perception', 'learning', 'planning', 'navigation',
+  'engineering', 'communication', 'mobility', 'diagnostics', 'security', 'interaction'
+]);
+
+function stableHash(value) {
+  let hash = 2166136261;
+  for (const char of String(value ?? '')) {
+    hash ^= char.codePointAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function createFallbackMemoryIndex() {
+  const entries = new Set();
+  const key = (branch, record, token) => branch + ':' + record + ':' + token;
+  return {
+    backend: 'javascript-fallback',
+    memoryIndexReset() { entries.clear(); },
+    memoryIndexAdd(branch, record, token) { entries.add(key(branch, record, token)); return true; },
+    memoryIndexScore(branch, record, token) { return entries.has(key(branch, record, token)) ? 1 : 0; },
+    memoryIndexCount() { return entries.size; }
+  };
+}
 
 function clone(value) {
   return value == null ? value : JSON.parse(JSON.stringify(value));
@@ -85,13 +112,17 @@ export function createShipComputerAI({
     observations: [],
     diagnostics: [],
     actions: [],
-    messages: []
+    messages: [],
+    branchMemories: Object.fromEntries(MEMORY_BRANCHES.map(branch => [branch, []])),
+    sharedMemories: []
   };
   const listeners = new Set();
   let aiName = database.identity.name;
   let voiceRecognition = null;
   let crewController = null;
   let voiceState = (globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition) ? 'ready' : 'unsupported';
+  let memoryIndex = createFallbackMemoryIndex();
+  let memoryBranchActive = false;
 
   function persist() {
     database.updatedAt = new Date().toISOString();
@@ -104,8 +135,15 @@ export function createShipComputerAI({
   function loadDatabase() {
     const saved = databaseAdapter?.load?.();
     if (!saved || Number(saved.version) > DATABASE_VERSION || saved.shipId !== database.shipId) return false;
-    for (const key of ['knowledge', 'observations', 'diagnostics', 'actions', 'messages']) {
+    for (const key of ['knowledge', 'observations', 'diagnostics', 'actions', 'messages', 'sharedMemories']) {
       if (Array.isArray(saved[key])) database[key] = clone(saved[key]);
+    }
+    if (saved.branchMemories && typeof saved.branchMemories === 'object') {
+      for (const branch of MEMORY_BRANCHES) {
+        if (Array.isArray(saved.branchMemories[branch])) {
+          database.branchMemories[branch] = clone(saved.branchMemories[branch]);
+        }
+      }
     }
     database.createdAt = saved.createdAt || database.createdAt;
     database.updatedAt = saved.updatedAt || database.updatedAt;
@@ -150,6 +188,12 @@ export function createShipComputerAI({
         diagnostics: database.diagnostics.length,
         actions: database.actions.length,
         messages: database.messages.length,
+        memoryBranches: MEMORY_BRANCHES.length,
+        branchMemoryEntries: MEMORY_BRANCHES.reduce((sum, branch) => sum + database.branchMemories[branch].length, 0),
+        sharedMemoryEntries: database.sharedMemories.length,
+        memoryBackend: memoryIndex.backend || 'javascript-fallback',
+        memoryIndexEntries: memoryIndex.memoryIndexCount(),
+        memoryActive: memoryBranchActive,
         updatedAt: database.updatedAt
       },
       voice: { state: voiceState, supported: voiceState !== 'unsupported' },
@@ -207,6 +251,150 @@ export function createShipComputerAI({
       .sort((a, b) => b.score - a.score)
       .slice(0, 8)
       .map(result => clone(result.item));
+  }
+
+  function memoryCollections() {
+    return MEMORY_BRANCHES.map(branch => ({ branch, entries: database.branchMemories[branch] }))
+      .concat([{ branch: 'shared', entries: database.sharedMemories }]);
+  }
+
+  function indexMemoryEntry(branch, entry) {
+    const branchHash = stableHash(branch);
+    const recordHash = stableHash(entry.id);
+    for (const token of tokenize([entry.content, ...(entry.tags || [])].join(' ')).slice(0, 48)) {
+      memoryIndex.memoryIndexAdd(branchHash, recordHash, stableHash(token));
+    }
+  }
+
+  function rebuildMemoryIndex() {
+    memoryIndex.memoryIndexReset();
+    for (const collection of memoryCollections()) {
+      for (const entry of collection.entries) indexMemoryEntry(collection.branch, entry);
+    }
+    return memoryIndex.memoryIndexCount();
+  }
+
+  function connectPositronicMemoryKernel(kernel) {
+    const compatible = kernel &&
+      typeof kernel.memoryIndexReset === 'function' &&
+      typeof kernel.memoryIndexAdd === 'function' &&
+      typeof kernel.memoryIndexScore === 'function' &&
+      typeof kernel.memoryIndexCount === 'function';
+    memoryIndex = compatible ? kernel : createFallbackMemoryIndex();
+    const indexed = rebuildMemoryIndex();
+    return {
+      accepted: true,
+      backend: compatible ? (kernel.backend || 'wasm-c++') : 'javascript-fallback',
+      indexedTokens: indexed
+    };
+  }
+
+  function activateMemoryBranch() {
+    memoryBranchActive = true;
+    const indexedTokens = rebuildMemoryIndex();
+    return { ok: true, backend: memoryIndex.backend || 'javascript-fallback', indexedTokens };
+  }
+
+  function deactivateMemoryBranch() {
+    memoryBranchActive = false;
+    memoryIndex.memoryIndexReset();
+    persist();
+    return { ok: true, saved: true };
+  }
+
+  function addBranchMemory({
+    branch, content, type = 'experience', tags = [], source = 'runtime',
+    importance = 0.5, metadata = null
+  } = {}) {
+    if (!MEMORY_BRANCHES.includes(String(branch))) {
+      return { accepted: false, reason: 'unknown-memory-branch' };
+    }
+    const text = String(content ?? '').trim().slice(0, 3000);
+    if (!text) return { accepted: false, reason: 'empty-memory-content' };
+    const normalizedImportance = Math.max(0, Math.min(1, Number(importance) || 0));
+    const entry = {
+      id: 'memory-' + Date.now() + '-' + (database.branchMemories[branch].length + 1),
+      branch: String(branch),
+      type: String(type || 'experience').slice(0, 40),
+      content: text,
+      tags: [...new Set((Array.isArray(tags) ? tags : [tags]).map(tag => String(tag).trim().slice(0, 48)).filter(Boolean))].slice(0, 16),
+      source: String(source || 'runtime').slice(0, 120),
+      importance: normalizedImportance,
+      metadata: metadata && typeof metadata === 'object' ? clone(metadata) : null,
+      at: new Date().toISOString()
+    };
+    const collection = database.branchMemories[branch];
+    collection.push(entry);
+    const evicted = collection.length > MEMORY_LIMIT_PER_BRANCH;
+    if (evicted) collection.splice(0, collection.length - MEMORY_LIMIT_PER_BRANCH);
+    if (evicted) rebuildMemoryIndex();
+    else indexMemoryEntry(branch, entry);
+    persist();
+    return { accepted: true, entry: clone(entry) };
+  }
+
+  function shareBranchMemory({ branch, memoryId } = {}) {
+    if (!MEMORY_BRANCHES.includes(String(branch))) return { accepted: false, reason: 'unknown-memory-branch' };
+    const source = database.branchMemories[branch].find(entry => entry.id === memoryId);
+    if (!source) return { accepted: false, reason: 'memory-entry-not-found' };
+    const shared = {
+      ...clone(source),
+      id: 'shared-' + Date.now() + '-' + (database.sharedMemories.length + 1),
+      branch: 'shared',
+      sourceBranch: String(branch),
+      sharedAt: new Date().toISOString()
+    };
+    database.sharedMemories.push(shared);
+    const evicted = database.sharedMemories.length > SHARED_MEMORY_LIMIT;
+    if (evicted) database.sharedMemories.splice(0, database.sharedMemories.length - SHARED_MEMORY_LIMIT);
+    if (evicted) rebuildMemoryIndex();
+    else indexMemoryEntry('shared', shared);
+    persist();
+    return { accepted: true, entry: clone(shared) };
+  }
+
+  function recallBranchMemory(query, { branch = null, includeShared = true, limit = 8 } = {}) {
+    const terms = tokenize(query);
+    if (!terms.length) return [];
+    if (branch && !MEMORY_BRANCHES.includes(String(branch))) return [];
+    const collections = branch
+      ? [{ branch: String(branch), entries: database.branchMemories[branch] }]
+      : memoryCollections().filter(item => item.branch !== 'shared' || includeShared);
+    if (branch && includeShared) collections.push({ branch: 'shared', entries: database.sharedMemories });
+    const matches = [];
+    for (const collection of collections) {
+      for (const entry of collection.entries) {
+        const branchHash = stableHash(collection.branch);
+        const recordHash = stableHash(entry.id);
+        let matched = 0;
+        for (const term of terms) {
+          matched += memoryIndex.memoryIndexScore(branchHash, recordHash, stableHash(term));
+        }
+        if (matched > 0) {
+          matches.push({
+            ...clone(entry),
+            matchedTerms: matched,
+            score: matched / terms.length + (Number(entry.importance) || 0) * 0.1,
+            shared: collection.branch === 'shared'
+          });
+        }
+      }
+    }
+    const safeLimit = Math.max(1, Math.min(50, Number(limit) || 8));
+    return matches.sort((a, b) => b.score - a.score || b.at.localeCompare(a.at)).slice(0, safeLimit);
+  }
+
+  function getMemoryStatus() {
+    return {
+      active: memoryBranchActive,
+      backend: memoryIndex.backend || 'javascript-fallback',
+      branches: MEMORY_BRANCHES.map(branch => ({
+        id: branch,
+        entries: database.branchMemories[branch].length
+      })),
+      sharedEntries: database.sharedMemories.length,
+      indexedTokens: memoryIndex.memoryIndexCount()
+    };
   }
 
   function runPatrol() {
@@ -433,6 +621,7 @@ export function createShipComputerAI({
   }
 
   loadDatabase();
+  rebuildMemoryIndex();
   if (database.knowledge.length === 0) {
     database.knowledge.push(
       { topic: 'autoridade', content: 'O Ship Computer controla as permissões. A Alexia não pode conceder acesso a si mesma.' },
@@ -447,6 +636,13 @@ export function createShipComputerAI({
     bindCrewController,
     setName,
     getDatabase: () => clone(database),
+    connectPositronicMemoryKernel,
+    activateMemoryBranch,
+    deactivateMemoryBranch,
+    addBranchMemory,
+    shareBranchMemory,
+    recallBranchMemory,
+    getMemoryStatus,
     learn,
     searchKnowledge,
     runPatrol,

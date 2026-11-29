@@ -140,7 +140,7 @@ test('chat da Alexia consulta telemetria e persiste mensagens no mesmo banco da 
   assert.match(answer.response, /Energia principal: ONLINE/);
   assert.match(answer.response, /Sensores: STANDBY/);
   assert.equal(stored.messages.length, 2);
-  assert.equal(stored.version, 2);
+  assert.equal(stored.version, 3);
 
   const restored = createShipComputer({
     shipId: 'chat-ship',
@@ -199,4 +199,74 @@ test('chat da Alexia encaminha comandos curtos ao corpo físico sem criar outro 
   assert.equal(stopped.intent, 'crew-stop');
   assert.deepEqual(calls[1], ['stop']);
   assert.equal(computer.onboardAI.snapshot().crew.status, 'online');
+});
+
+
+test('memória positrônica mantém registros separados por ramificação e permite compartilhamento controlado', () => {
+  let stored = null;
+  const adapter = { load: () => stored, save: value => { stored = value; } };
+  const computer = createShipComputer({ shipId: 'memory-ship', aiDatabaseAdapter: adapter });
+  computer.boot();
+  const engineering = computer.onboardAI.addBranchMemory({
+    branch: 'engineering',
+    content: 'O conversor de plasma apresentou oscilação térmica.',
+    tags: ['plasma', 'temperatura'],
+    importance: 0.9
+  });
+  computer.onboardAI.addBranchMemory({
+    branch: 'navigation',
+    content: 'A rota orbital foi recalculada com margem segura.',
+    tags: ['órbita', 'rota']
+  });
+  assert.equal(engineering.accepted, true);
+  assert.equal(computer.onboardAI.recallBranchMemory('plasma', { branch: 'engineering' }).length, 1);
+  assert.equal(computer.onboardAI.recallBranchMemory('plasma', { branch: 'navigation', includeShared: false }).length, 0);
+
+  const shared = computer.onboardAI.shareBranchMemory({
+    branch: 'engineering',
+    memoryId: engineering.entry.id
+  });
+  assert.equal(shared.accepted, true);
+  assert.equal(computer.onboardAI.recallBranchMemory('plasma', { branch: 'navigation' }).length, 1);
+  assert.equal(computer.onboardAI.recallBranchMemory('plasma', { branch: 'navigation', includeShared: false }).length, 0);
+  assert.equal(stored.branchMemories.engineering.length, 1);
+  assert.equal(stored.sharedMemories.length, 1);
+
+  const restored = createShipComputer({ shipId: 'memory-ship', aiDatabaseAdapter: adapter });
+  restored.boot();
+  const restoredMatches = restored.onboardAI.recallBranchMemory('temperatura', { branch: 'engineering' });
+  assert.equal(restoredMatches.length, 2);
+  assert.equal(restoredMatches.filter(entry => entry.shared).length, 1);
+  assert.equal(restoredMatches.filter(entry => !entry.shared).length, 1);
+  assert.equal(restored.onboardAI.getMemoryStatus().branches.length, 11);
+  const interaction = restored.onboardAI.addBranchMemory({
+    branch: 'interaction',
+    content: 'Console de engenharia identificado dentro do alcance de interação.',
+    tags: ['console', 'proximidade']
+  });
+  assert.equal(interaction.accepted, true);
+  assert.equal(restored.onboardAI.recallBranchMemory('proximidade', { branch: 'interaction' }).length, 1);
+});
+
+test('núcleo conecta o índice de memória C++/WASM e usa a indexação durante a recuperação', () => {
+  const computer = createShipComputer();
+  computer.boot();
+  const calls = { reset: 0, add: 0, score: 0 };
+  const index = new Map();
+  const kernel = {
+    backend: 'wasm-c++',
+    memoryIndexReset() { calls.reset++; index.clear(); },
+    memoryIndexAdd(branch, record, token) { calls.add++; index.set(branch + ':' + record + ':' + token, true); return true; },
+    memoryIndexScore(branch, record, token) { calls.score++; return index.has(branch + ':' + record + ':' + token) ? 1 : 0; },
+    memoryIndexCount() { return index.size; }
+  };
+  computer.onboardAI.addBranchMemory({ branch: 'reasoning', content: 'relação causal entre energia e plasma' });
+  const connected = computer.onboardAI.connectPositronicMemoryKernel(kernel);
+  const activated = computer.onboardAI.activateMemoryBranch();
+  const recalled = computer.onboardAI.recallBranchMemory('energia plasma', { branch: 'reasoning' });
+  assert.equal(connected.accepted, true);
+  assert.equal(activated.ok, true);
+  assert.equal(computer.onboardAI.getMemoryStatus().backend, 'wasm-c++');
+  assert.equal(recalled.length, 1);
+  assert.ok(calls.reset >= 1 && calls.add >= 2 && calls.score >= 2);
 });
