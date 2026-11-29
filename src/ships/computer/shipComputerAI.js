@@ -8,7 +8,7 @@ const MEMORY_LIMIT_PER_BRANCH = 300;
 const SHARED_MEMORY_LIMIT = 150;
 const MEMORY_BRANCHES = Object.freeze([
   'reasoning', 'perception', 'learning', 'planning', 'navigation',
-  'engineering', 'communication', 'mobility', 'diagnostics', 'security'
+  'engineering', 'communication', 'mobility', 'diagnostics', 'security', 'interaction'
 ]);
 
 function stableHash(value) {
