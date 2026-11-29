@@ -2700,6 +2700,8 @@ body * {
 .crew-wheel-option { position:absolute; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; width:68px; height:68px; border:1px solid rgba(73,220,255,.45); border-radius:50%; background:rgba(9,49,70,.94); color:#bdefff; font-size:20px; }
 .crew-wheel-option span { font-size:8px; font-weight:900; letter-spacing:.08em; }
 .crew-wheel-option small { font-size:6px; color:#789dad; }
+.crew-power { left:58px; top:64px; }
+.crew-power.is-powered { border-color:rgba(84,230,160,.85); color:#a5f3c7; box-shadow:0 0 13px rgba(84,230,160,.22); }
 .crew-follow { left:10px; bottom:18px; }
 .crew-console { right:10px; bottom:18px; }
 .crew-wheel-option:disabled { opacity:.48; filter:saturate(.5); }
