@@ -49,3 +49,20 @@ test('updates data without replacing identity and restores a saved roster', () =
   assert.equal(other.getActiveId(), 'player-primary');
   assert.deepEqual(other.get('alexia').data, { outfit: 'science' });
 });
+
+
+test('publica alterações no roster para manter o registro de entidades sincronizado', () => {
+  const changes = [];
+  const manager = createCharacterManager({
+    onRosterChange: snapshot => changes.push(snapshot),
+    now: () => '2026-11-29T00:00:00.000Z',
+    createId: () => 'created-profile'
+  });
+  manager.create({ name: 'Novo explorador' });
+  manager.update('created-profile', { name: 'Explorador atualizado' });
+  manager.remove('created-profile');
+  assert.equal(changes.length, 3);
+  assert.equal(changes[0].profiles.some(profile => profile.id === 'created-profile'), true);
+  assert.equal(changes[1].profiles.find(profile => profile.id === 'created-profile').name, 'Explorador atualizado');
+  assert.equal(changes[2].profiles.some(profile => profile.id === 'created-profile'), false);
+});

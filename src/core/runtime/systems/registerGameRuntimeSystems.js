@@ -5,6 +5,7 @@ import { createEntityRuntimeSystem } from './entitySystem.js';
 import { createCharacterRuntimeSystem } from './characterSystem.js';
 import { createCharacterRosterRuntimeSystem } from './characterRosterSystem.js';
 import { createCharacterActorRuntimeSystem } from './characterActorRuntimeSystem.js';
+import { createCharacterIdentityRuntimeSystem } from '../../../character/characterIdentityRuntimeSystem.js';
 import { createWorldRuntimeSystem } from './worldSystem.js';
 import { createShipComputerRuntimeSystem } from './shipComputerSystem.js';
 import { createShipManagementTerminalRuntimeSystem } from '../../../ships/computer/managementTerminal/managementTerminalController.js';
@@ -69,6 +70,9 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
     onProfileChange: onCharacterProfileChange
   }));
   if (characterActors) runtime.registerSystem('character-actors', createCharacterActorRuntimeSystem(characterActors));
+  if (characterManager && characterActors?.resolveActor) {
+    runtime.registerSystem('character-identity', createCharacterIdentityRuntimeSystem({ entityManager, characterManager, resolveActor: characterActors.resolveActor }));
+  }
   runtime.registerSystem('world', createWorldRuntimeSystem(world));
   const shipComputerRuntime = shipComputer && typeof shipComputer.registerSystems === 'function'
     ? { ...shipComputer, onboardAI: shipComputer.onboardAI || null, registerSystems: () => shipComputer.registerSystems(deflector) }

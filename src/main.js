@@ -28,7 +28,7 @@ import { loadPositronicKernel } from './character/positronic/positronicKernel.js
 import { createCharacterAudio } from './character/characterAudio.js';
 import { createShipAudio } from './ships/shipAudio.js';
 import { audioManager } from './systems/audioManager.js';
-import { createCharacterEquipmentSystem } from './inventory/characterEquipment.js';
+import { createCharacterEquipmentProfileManager } from './inventory/characterEquipmentProfiles.js';
 const DILITHIUM_ORE_ITEM_ID = 'ore.dilithium.raw';
 import { isPilotConsoleInRange, attachCharacterToPilotConsole, returnCharacterToDeck, PILOT_CONSOLE_LOCAL_POSITION } from './ships/bridge/commandBridge.js';
 import { saveState as save, loadState as load } from './core/storage.js';
@@ -1241,6 +1241,7 @@ async function startGame() {
             characterWeaponController = actor.weapon || null;
             characterPhysics = actor.physics || null;
             activeCharacterProfileId = profile.id;
+            characterEquipment.setActiveProfile(profile);
             const session = profile.data?.session || null;
             characterInWorldFrame = session
               ? Boolean(session.inWorldFrame)
@@ -3601,12 +3602,14 @@ function showInventoryTab(tab) {
     button.classList.toggle('active', button.dataset.inventoryTab === tab);
   });
 }
-const characterEquipment = createCharacterEquipmentSystem(state, {
+const characterEquipment = createCharacterEquipmentProfileManager({
+  manager: getCharacterManager(),
+  legacyState: state,
   applyVisual(slot, itemId) {
     if (characterModel) characterModel.setEquipment(slot, itemId);
   },
-  onChange() {
-    characterAudio.playEquip();
+  onChange(snapshot, { reason } = {}) {
+    if (reason === 'change') characterAudio.playEquip();
     renderClothing();
     renderInventory();
     characterCore.setEquipment('suit', characterEquipment.equippedItem('torso')?.itemId || null);
