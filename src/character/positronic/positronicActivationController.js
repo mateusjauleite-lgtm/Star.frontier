@@ -68,7 +68,10 @@ export function createPositronicActivationController({
     ];
     for (const branch of branchDefinitions) {
       const adapter = branchAdapters[branch.id] || {};
-      const result = check(`branch:${branch.id}`, adapter.diagnose || (() => ({ ok: true })));
+      const result = check(`branch:${branch.id}`, adapter.diagnose || (() => ({
+        ok: typeof adapter.activate === 'function',
+        reason: 'branch-adapter-not-registered'
+      })));
       checks.push(result);
       if (!result.ok && branchStates.get(branch.id) === 'online') {
         branchStates.set(branch.id, 'degraded');
