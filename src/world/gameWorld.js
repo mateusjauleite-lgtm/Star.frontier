@@ -44,6 +44,7 @@ export async function createGameWorld({
   viewport,
   loadingStep,
   characterCore,
+  characterProfile = null,
   characterEquipment,
   characterYaw,
   shipLandingTelemetry
@@ -53,6 +54,7 @@ export async function createGameWorld({
   }
 
   let scene = new THREE.Scene();
+  scene.userData.activeCharacterProfile = characterProfile ? { ...characterProfile } : null;
   let renderer = null;
   let earthSystem = null;
   let earthTerrainReferenceCore = null;
@@ -405,6 +407,7 @@ export async function createGameWorld({
     nearbyElevator,
     activeDeckIndex,
     characterModel,
+    characterProfile,
     alexiaCharacter,
     characterAnimator,
     characterWeaponController,
