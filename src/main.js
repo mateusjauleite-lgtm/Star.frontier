@@ -3349,6 +3349,11 @@ function updateCharacterWeapon(dt) {
 }
 
 $('character-action-btn')?.addEventListener('click', () => {
+  const activeInteraction = characterInteractionManager.getActiveInteraction();
+  if (activeInteraction && positronicInteractionProximity.getSnapshot().target?.id === activeInteraction.id) {
+    positronicInteractionProximity.activate();
+    return;
+  }
   characterInteractionManager.activate();
 });
 window.addEventListener('keydown', event => {
