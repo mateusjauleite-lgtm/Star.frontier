@@ -1213,11 +1213,17 @@ async function startGame() {
               characterInWorldFrame = profile.data?.session
                 ? Boolean(profile.data.session.inWorldFrame)
                 : (previousProfile ? (previousProfile.id === 'alexia-crew' ? false : characterInWorldFrame) : false);
-              characterWorldGrounded = Boolean(profile.data?.session?.grounded ?? true);
-              if (profile.data?.session?.worldVelocity) {
+              characterWorldGrounded = profile.data?.session
+                ? Boolean(profile.data.session.grounded ?? true)
+                : (previousProfile ? characterWorldGrounded : true);
+              if (profile.data?.session) {
                 const velocity = profile.data.session.worldVelocity;
-                if ([velocity.x, velocity.y, velocity.z].every(Number.isFinite)) characterWorldVelocity.set(velocity.x, velocity.y, velocity.z);
-              } else {
+                if (velocity && [velocity.x, velocity.y, velocity.z].every(Number.isFinite)) {
+                  characterWorldVelocity.set(velocity.x, velocity.y, velocity.z);
+                } else {
+                  characterWorldVelocity.set(0, 0, 0);
+                }
+              } else if (!previousProfile) {
                 characterWorldVelocity.set(0, 0, 0);
               }
               if (!characterInWorldFrame && characterDeckFrame && actor.group.parent !== characterDeckFrame) {
