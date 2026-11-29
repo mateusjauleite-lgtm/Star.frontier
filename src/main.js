@@ -1565,6 +1565,7 @@ async function init3D() {
         const result = alexiaCrewController?.powerOn?.();
         if (result?.ok) {
           alexiaInteractionMenu?.setPowered?.(true);
+          alexiaInteractionMenu?.setDiagnostics?.(result.report);
           const faults = result.report?.findings?.length || 0;
           toast(faults
             ? `Alexia operacional com ${faults} aviso(s) no autodiagnóstico.`
@@ -1579,6 +1580,7 @@ async function init3D() {
         alexiaCharacter?.core?.setMovement?.(0, 0);
         alexiaInteractionMenu?.setFollowing?.(false);
         alexiaInteractionMenu?.setPowered?.(false);
+        alexiaInteractionMenu?.setDiagnostics?.(null);
         toast(result?.ok
           ? 'Alexia desligada. Continuidade operacional salva.'
           : 'O desligamento encontrou uma falha. Consulte o diagnóstico.');
