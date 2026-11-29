@@ -1181,7 +1181,14 @@ async function startGame() {
               inWorldFrame: characterInWorldFrame,
               worldVelocity: characterInWorldFrame
                 ? { x: characterWorldVelocity.x, y: characterWorldVelocity.y, z: characterWorldVelocity.z }
-                : null
+                : null,
+              camera: {
+                mode: characterCameraMode,
+                pitch: characterPitch,
+                groundYaw: groundCameraYaw,
+                groundPitch: groundCameraPitch
+              },
+              hudLayout: captureHudLayout('character')
             };
           },
           restoreSession: (actor, session) => {
@@ -1252,6 +1259,15 @@ async function startGame() {
               scene.attach(actor.group);
             }
             characterYaw = actor.group?.rotation?.y ?? characterYaw;
+            const cameraSession = profile.data?.session?.camera;
+            characterCameraMode = cameraSession?.mode === 'first-person' ? 'first-person' : 'third-person';
+            characterPitch = Number.isFinite(cameraSession?.pitch) ? cameraSession.pitch : 0;
+            groundCameraYaw = Number.isFinite(cameraSession?.groundYaw) ? cameraSession.groundYaw : 0;
+            groundCameraPitch = Number.isFinite(cameraSession?.groundPitch) ? cameraSession.groundPitch : 0;
+            cameraRuntimeInput?.setCharacterMode(characterCameraMode);
+            updateCharacterCameraButton();
+            const savedHudLayout = profile.data?.session?.hudLayout || state.settings?.characterHudLayout || {};
+            applyHudLayout('character', savedHudLayout);
             characterControls?.reset?.();
             characterCameraInitialized = false;
             updateCharacterHUD();
@@ -4131,6 +4147,10 @@ function readHudLayout(scope, profile = hudEditorPilotProfile) {
   if (scope === 'character' && hudEditorWorkingLayouts?.character !== undefined) {
     return cloneHudData(hudEditorWorkingLayouts.character);
   }
+  if (scope === 'character') {
+    const saved = getCharacterManager().getActive()?.data?.session?.hudLayout;
+    if (saved && typeof saved === 'object') return cloneHudData(saved);
+  }
   if (scope === 'pilot') {
     return hudEditorWorkingLayouts?.pilot?.[profile] !== undefined
       ? cloneHudData(hudEditorWorkingLayouts.pilot[profile])
@@ -4361,6 +4381,19 @@ function finishCharacterHudEditing({ saveChanges = false, reset = false } = {}) 
       hudEditorWorkingLayouts.character = captureHudLayout('character');
     }
     state.settings.characterHudLayout = hudEditorWorkingLayouts.character;
+    const characterManager = getCharacterManager();
+    const activeCharacter = characterManager.getActive();
+    if (activeCharacter) {
+      characterManager.update(activeCharacter.id, {
+        data: {
+          ...activeCharacter.data,
+          session: {
+            ...(activeCharacter.data?.session || {}),
+            hudLayout: cloneHudData(hudEditorWorkingLayouts.character)
+          }
+        }
+      });
+    }
     for (const profile of PILOT_HUD_PROFILES) {
       pilotHudProfiles.setLayout(profile.id, hudEditorWorkingLayouts.pilot[profile.id] || {});
     }
