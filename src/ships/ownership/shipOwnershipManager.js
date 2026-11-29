@@ -87,6 +87,10 @@ export function createShipOwnershipManager({
     if (!fleet.ships.some(ship => ship.id === fleet.selectedShipId && ship.selectable)) {
       fleet.selectedShipId = 'aurora-7';
     }
+    const selected = fleet.ships.find(ship => ship.id === fleet.selectedShipId);
+    state.selectedShipId = fleet.selectedShipId;
+    state.shipOwnerId = currentOwner;
+    state.ship = selected?.name || 'Aurora-7';
     return fleet;
   }
 
