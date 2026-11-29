@@ -145,6 +145,7 @@ test('a tripulante deixa de executar autonomia enquanto está sob controle do jo
   });
   const context = {};
   runtime.initialize(context);
+  assert.equal(context.alexiaCrew.powerOn().ok, true);
 
   assert.equal(context.alexiaCrew.move({ direction: 'forward' }).accepted, false);
   runtime.update(1);
@@ -168,6 +169,7 @@ test('assumir controle manual cancela movimento autônomo sem sobrescrever o inp
   });
   const context = {};
   runtime.initialize(context);
+  assert.equal(context.alexiaCrew.powerOn().ok, true);
 
   assert.equal(context.alexiaCrew.move({ direction: 'forward', durationSeconds: 1 }).accepted, true);
   runtime.update(0.25);
