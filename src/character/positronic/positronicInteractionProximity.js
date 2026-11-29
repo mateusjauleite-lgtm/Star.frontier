@@ -20,10 +20,11 @@ export function createPositronicInteractionProximity({
   }
 
   let activeTargetId = null;
+  let activeKernel = kernel;
   let lastSnapshot = Object.freeze({ branch: ALEXIA_INTERACTION_BRANCH_ID, target: null, nearby: [], canInteract: false });
 
   function distanceSquared(a, b) {
-    if (kernel?.distanceSquared) return kernel.distanceSquared(a, b);
+    if (activeKernel?.distanceSquared) return activeKernel.distanceSquared(a, b);
     if (!validPosition(a) || !validPosition(b)) return null;
     const dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
     return dx * dx + dy * dy + dz * dz;
@@ -100,6 +101,10 @@ export function createPositronicInteractionProximity({
   }
 
   return Object.freeze({
+    setKernel(nextKernel) {
+      activeKernel = nextKernel && typeof nextKernel.distanceSquared === 'function' ? nextKernel : null;
+      return Boolean(activeKernel);
+    },
     update,
     activate,
     reset,

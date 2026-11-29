@@ -62,3 +62,19 @@ test('ignores invalid positions and clears target when disabled', () => {
 test('rejects invalid hysteresis', () => {
   assert.throws(() => createPositronicInteractionProximity({ hysteresis: -1 }), RangeError);
 });
+
+test('accepts the C++ positronic kernel after asynchronous initialization', () => {
+  let calls = 0;
+  const proximity = createPositronicInteractionProximity();
+  assert.equal(proximity.setKernel({
+    distanceSquared: () => { calls += 1; return 4; }
+  }), true);
+  const snapshot = proximity.update({ x: 0, y: 0, z: 0 }, [{
+    id: 'pilot-console',
+    position: { x: 2, y: 0, z: 0 },
+    interactionRadius: 3,
+    authorized: true
+  }]);
+  assert.equal(snapshot.canInteract, true);
+  assert.equal(calls, 1);
+});
