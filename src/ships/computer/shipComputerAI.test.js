@@ -238,7 +238,14 @@ test('memória positrônica mantém registros separados por ramificação e perm
   assert.equal(restoredMatches.length, 2);
   assert.equal(restoredMatches.filter(entry => entry.shared).length, 1);
   assert.equal(restoredMatches.filter(entry => !entry.shared).length, 1);
-  assert.equal(restored.onboardAI.getMemoryStatus().branches.length, 10);
+  assert.equal(restored.onboardAI.getMemoryStatus().branches.length, 11);
+  const interaction = restored.onboardAI.addBranchMemory({
+    branch: 'interaction',
+    content: 'Console de engenharia identificado dentro do alcance de interação.',
+    tags: ['console', 'proximidade']
+  });
+  assert.equal(interaction.accepted, true);
+  assert.equal(restored.onboardAI.recallBranchMemory('proximidade', { branch: 'interaction' }).length, 1);
 });
 
 test('núcleo conecta o índice de memória C++/WASM e usa a indexação durante a recuperação', () => {
