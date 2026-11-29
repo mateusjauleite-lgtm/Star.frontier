@@ -14,6 +14,7 @@ import { createSpaceLighting } from './lighting.js';
 import { createStarshipInterior } from '../ships/interior.js';
 import { createExternalElevator } from '../ships/externalElevator.js';
 import { createExplorationShip } from '../ships/exploration.js';
+import { createProceduralShip } from '../ships/procedural/shipGenerator.js';
 import { createCharacterModel } from '../character/characterModel.js';
 import { createCharacterSystem } from '../character/index.js';
 import { createCharacterAnimator } from '../character/characterAnimator.js';
@@ -273,6 +274,23 @@ export async function createGameWorld({
   const stationSystem = createStation({ position: STATION_WORLD_POSITION });
   scene.add(stationSystem.group);
 
+  // Uma nave procedural de demonstração fica estacionada junto à estação orbital.
+  // Ela valida o gerador no mundo real sem substituir nem modificar a Aurora-7.
+  const proceduralFleetPreview = createProceduralShip({
+    THREE,
+    seed: 8401,
+    classId: 'scout',
+    name: 'Fleet-Preview-Scout-8401'
+  });
+  proceduralFleetPreview.position.set(
+    STATION_WORLD_POSITION[0] + 115,
+    STATION_WORLD_POSITION[1] + 24,
+    STATION_WORLD_POSITION[2] + 75
+  );
+  proceduralFleetPreview.rotation.y = Math.PI * 0.18;
+  scene.add(proceduralFleetPreview);
+  scene.userData.createProceduralShip = options => createProceduralShip({ THREE, ...options });
+
   await loadingStep(90, 'Integrando os quatro decks ao casco da nave...');
   const starshipInterior = createStarshipInterior({ position: [0, 0, 0] });
   shipVisual.add(starshipInterior.group);
@@ -330,6 +348,8 @@ export async function createGameWorld({
     moonSystem,
     earthReferenceFrames,
     stationSystem,
+    proceduralFleetPreview,
+    proceduralShipFactory: options => createProceduralShip({ THREE, ...options }),
     shipFlightKernel,
     gravityKernel,
     planetaryGravitySystem,
