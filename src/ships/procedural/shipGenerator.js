@@ -31,7 +31,8 @@ export function createProceduralShip({
   seed = 1,
   classId = 'scout',
   name,
-  palette = {}
+  palette = {},
+  design = {}
 } = {}) {
   if (!THREE?.Group || !THREE?.Mesh || !THREE?.MeshStandardMaterial) {
     throw new TypeError('A instância Three.js é obrigatória para gerar uma nave.');
@@ -39,9 +40,10 @@ export function createProceduralShip({
 
   const profile = DEFAULT_PROFILES[classId] || DEFAULT_PROFILES.scout;
   const random = seededRandom(seed);
-  const length = finiteDimension(profile.length, 34, 18, 100);
-  const width = finiteDimension(profile.width, 19, 10, 60);
-  const height = finiteDimension(profile.height, 7, 4, 22);
+  const dimensions = design?.dimensions && typeof design.dimensions === 'object' ? design.dimensions : {};
+  const length = finiteDimension(dimensions.length, profile.length, 18, 100);
+  const width = finiteDimension(dimensions.width, profile.width, 10, 60);
+  const height = finiteDimension(dimensions.height, profile.height, 4, 22);
   const engineCount = Math.round(finiteDimension(profile.engines, 2, 1, 6));
   const armor = finiteDimension(profile.armor, 0.8, 0.5, 1.5);
   const group = new THREE.Group();
