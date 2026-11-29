@@ -29,6 +29,11 @@ export function createAlexiaCrewRuntimeSystem({
 
   function stop() {
     moveTimeRemaining = 0;
+    // O controle manual tem prioridade: não alteramos o vetor compartilhado
+    // enquanto o jogador estiver comandando o personagem.
+    if (isPlayerControlled()) {
+      return { accepted: false, reason: 'player-control-active', moving: false };
+    }
     actor?.core?.setMovement?.(0, 0);
     return { accepted: Boolean(actor), moving: false };
   }
@@ -93,7 +98,13 @@ export function createAlexiaCrewRuntimeSystem({
       context.alexiaCrew = crewController;
     },
     update(deltaSeconds) {
-      if (!actor || isPlayerControlled()) return;
+      if (!actor) return;
+      if (isPlayerControlled()) {
+        // Cancela somente a tarefa autônoma. Não zera setMovement aqui,
+        // pois o mesmo núcleo físico pode estar recebendo input do jogador.
+        moveTimeRemaining = 0;
+        return;
+      }
       const dt = Math.max(0, Number(deltaSeconds) || 0);
       if (moveTimeRemaining > 0) {
         const state = actor.core.snapshot();

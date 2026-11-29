@@ -102,3 +102,35 @@ test('a tripulante deixa de executar autonomia enquanto está sob controle do jo
   assert.equal(actor.group.position.z, -1.1);
   assert.equal(updates, 1);
 });
+
+
+test('assumir controle manual cancela movimento autônomo sem sobrescrever o input do jogador', () => {
+  const actor = makeActor();
+  let playerControlled = false;
+  const runtime = createAlexiaCrewRuntimeSystem({
+    getActor: () => actor,
+    isPlayerControlled: () => playerControlled,
+    moveSpeed: 2
+  });
+  const context = {};
+  runtime.initialize(context);
+
+  assert.equal(context.alexiaCrew.move({ direction: 'forward', durationSeconds: 2 }).accepted, true);
+  runtime.update(0.25);
+  assert.equal(actor.group.position.z, -0.5);
+
+  playerControlled = true;
+  actor.core.setMovement(0.6, -0.4);
+  runtime.update(0.25);
+  assert.deepEqual(actor.core.snapshot().movement, { x: 0.6, y: -0.4 });
+  assert.equal(context.alexiaCrew.getSnapshot().moving, false);
+
+  const stopped = context.alexiaCrew.stop();
+  assert.equal(stopped.reason, 'player-control-active');
+  assert.deepEqual(actor.core.snapshot().movement, { x: 0.6, y: -0.4 });
+
+  playerControlled = false;
+  runtime.update(0.5);
+  assert.equal(actor.group.position.z, -0.5);
+  assert.deepEqual(actor.core.snapshot().movement, { x: 0.6, y: -0.4 });
+});
