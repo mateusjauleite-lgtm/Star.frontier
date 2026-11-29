@@ -45,6 +45,7 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
     readDeflectorInputs = () => ({}),
     onDeflectorCreated = () => {},
     getAlexiaCharacter = () => null,
+    onAlexiaCrewReady = () => {},
     cameraRuntime = null,
     memoryManager = null
   } = dependencies;
@@ -62,7 +63,10 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
     ? { ...shipComputer, onboardAI: shipComputer.onboardAI || null, registerSystems: () => shipComputer.registerSystems(deflector) }
     : shipComputer;
   runtime.registerSystem('ship-computer', createShipComputerRuntimeSystem(shipComputerRuntime));
-  runtime.registerSystem('alexia-crew', createAlexiaCrewRuntimeSystem({ getActor: getAlexiaCharacter }));
+  runtime.registerSystem('alexia-crew', createAlexiaCrewRuntimeSystem({
+    getActor: getAlexiaCharacter,
+    onControllerReady: onAlexiaCrewReady
+  }));
   if (shipManagementTerminal) {
     runtime.registerSystem('ship-management-terminal', createShipManagementTerminalRuntimeSystem(shipManagementTerminal));
   }
