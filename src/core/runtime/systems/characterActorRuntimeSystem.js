@@ -10,6 +10,7 @@ export function createCharacterActorRuntimeSystem({
   restoreSession = (actor, session) => actor?.restoreSession?.(session),
   onActivate = () => {},
   onDeactivate = () => {},
+  onDispose = () => {},
   documentRef = globalThis.document
 } = {}) {
   if (!manager || typeof manager.getActive !== 'function' ||
