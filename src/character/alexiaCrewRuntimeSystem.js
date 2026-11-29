@@ -1,3 +1,5 @@
+import { createPositronicActivationController } from './positronic/positronicActivationController.js';
+
 const MOVEMENT = Object.freeze({
   forward: { x: 0, y: 1 },
   backward: { x: 0, y: -1 },
@@ -8,14 +10,16 @@ const MOVEMENT = Object.freeze({
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 /**
- * Runtime do corpo físico da Alexia.
- * O ator tem núcleo físico próprio; a IA é injetada pelo Ship Computer.
+ * Runtime do corpo físico e do ciclo de ativação da Alexia.
+ * A IA permanece única no Ship Computer; este sistema conecta o corpo
+ * e libera suas funções de tripulante somente após a sequência positrônica.
  */
 export function createAlexiaCrewRuntimeSystem({
   getActor,
   floorY = 8.91,
   moveSpeed = 2.2,
-  defaultMoveDuration = 2
+  defaultMoveDuration = 2,
+  onControllerReady = () => {}
 } = {}) {
   if (typeof getActor !== 'function') {
     throw new TypeError('A fábrica do corpo físico da Alexia não foi fornecida.');
@@ -24,15 +28,17 @@ export function createAlexiaCrewRuntimeSystem({
   let actor = null;
   let ai = null;
   let moveTimeRemaining = 0;
-  let crewController = null;
+  let activation = null;
 
   function stop() {
+    if (!actor) return { accepted: false, reason: 'actor-unavailable', moving: false };
     moveTimeRemaining = 0;
-    actor?.core?.setMovement?.(0, 0);
-    return { accepted: Boolean(actor), moving: false };
+    actor.core?.setMovement?.(0, 0);
+    return { accepted: true, moving: false };
   }
 
   function move({ direction, durationSeconds = defaultMoveDuration } = {}) {
+    if (!activation?.isOnline()) return { accepted: false, reason: 'alexia-offline' };
     const vector = MOVEMENT[direction];
     if (!actor || !vector) return { accepted: false, reason: 'invalid-actor-or-direction' };
     const duration = Number(durationSeconds);
@@ -48,12 +54,18 @@ export function createAlexiaCrewRuntimeSystem({
   }
 
   function getSnapshot() {
-    if (!actor) return { id: 'character:alexia', status: 'offline', moving: false };
-    const state = actor.getSnapshot();
+    const activationState = activation?.snapshot() || {
+      state: 'offline', powered: false, consciousness: 'not-restored', branches: {}, diagnostics: null
+    };
+    if (!actor) {
+      return { id: 'character:alexia', status: 'offline', moving: false, activation: activationState };
+    }
+    const state = actor.getSnapshot?.() || {};
     return {
       id: 'character:alexia',
-      status: 'online',
-      moving: moveTimeRemaining > 0,
+      status: activation?.isOnline() ? 'online' : activationState.state,
+      moving: activation?.isOnline() === true && moveTimeRemaining > 0,
+      activation: activationState,
       position: {
         x: actor.group.position.x,
         y: actor.group.position.y,
@@ -63,12 +75,78 @@ export function createAlexiaCrewRuntimeSystem({
     };
   }
 
-  crewController = Object.freeze({
+  const crewController = Object.freeze({
     id: 'character:alexia',
     getSnapshot,
     move,
-    stop
+    stop,
+    powerOn: () => activation?.powerOn() || { ok: false, reason: 'activation-unavailable' },
+    powerOff: () => activation?.powerOff() || { ok: false, reason: 'activation-unavailable' },
+    runDiagnostics: () => activation?.runDiagnostics() || null,
+    isOnline: () => activation?.isOnline() === true
   });
+
+  function createActivationController() {
+    const kernel = actor?.group?.userData?.positronicKernel;
+    const branches = [
+      { id: 'reasoning', required: true },
+      { id: 'memory', required: true },
+      { id: 'mobility', required: true },
+      { id: 'communication', required: true }
+    ];
+    return createPositronicActivationController({
+      getEnergyStatus: () => ({
+        available: Boolean(kernel && typeof kernel.movementDelta === 'function'),
+        source: kernel?.backend || 'unavailable'
+      }),
+      restoreConsciousness: () => ({
+        ok: Boolean(ai && typeof ai.snapshot === 'function' &&
+          typeof ai.getDatabase === 'function' && typeof ai.processMessage === 'function')
+      }),
+      saveConsciousness: () => ({
+        ok: Boolean(ai && typeof ai.getDatabase === 'function' && ai.getDatabase())
+      }),
+      checkCoreIntegrity: () => ({
+        ok: Boolean(actor?.group?.position && actor?.group?.rotation && actor?.core &&
+          typeof actor.core.setMovement === 'function')
+      }),
+      checkMemoryIntegrity: () => {
+        const database = ai?.getDatabase?.();
+        return { ok: Boolean(database && Array.isArray(database.messages) &&
+          Array.isArray(database.knowledge) && Array.isArray(database.observations)) };
+      },
+      branches,
+      branchAdapters: {
+        reasoning: {
+          diagnose: () => ({ ok: typeof ai?.processMessage === 'function' }),
+          activate: () => ({ ok: typeof ai?.processMessage === 'function' })
+        },
+        memory: {
+          diagnose: () => ({ ok: typeof ai?.getDatabase === 'function' }),
+          activate: () => ({ ok: Boolean(ai?.getDatabase?.()) })
+        },
+        mobility: {
+          diagnose: () => ({ ok: Boolean(actor?.group && actor?.core) }),
+          activate: () => {
+            actor.initialize();
+            return { ok: true };
+          },
+          shutdown: () => {
+            moveTimeRemaining = 0;
+            actor?.core?.setMovement?.(0, 0);
+          }
+        },
+        communication: {
+          diagnose: () => ({ ok: typeof ai?.processUtterance === 'function' }),
+          activate: () => {
+            const result = ai?.bindCrewController?.(crewController);
+            return { ok: result?.accepted === true, reason: result?.reason || 'crew-binding-rejected' };
+          },
+          shutdown: () => ai?.bindCrewController?.(null)
+        }
+      }
+    });
+  }
 
   return {
     priority: 40,
@@ -84,12 +162,12 @@ export function createAlexiaCrewRuntimeSystem({
         throw new TypeError('O corpo físico independente da Alexia está incompleto.');
       }
 
-      actor.initialize();
-      ai?.bindCrewController?.(crewController);
+      activation = createActivationController();
       context.alexiaCrew = crewController;
+      try { onControllerReady(crewController); } catch { /* UI integration cannot interrupt Runtime. */ }
     },
     update(deltaSeconds) {
-      if (!actor) return;
+      if (!actor || !activation?.isOnline()) return;
       const dt = Math.max(0, Number(deltaSeconds) || 0);
       if (moveTimeRemaining > 0) {
         const state = actor.core.snapshot();
@@ -97,11 +175,12 @@ export function createAlexiaCrewRuntimeSystem({
         const magnitude = Math.hypot(movement.x, movement.y);
         const movementDelta = Math.min(dt, moveTimeRemaining);
         if (magnitude > 0) {
-          const x = movement.x / Math.max(1, magnitude);
-          const y = movement.y / Math.max(1, magnitude);
           const displacement = actor.group.userData?.positronicKernel?.movementDelta?.(
             movement.x, movement.y, moveSpeed, movementDelta
-          ) || [x * moveSpeed * movementDelta, -y * moveSpeed * movementDelta];
+          ) || [
+            movement.x / Math.max(1, magnitude) * moveSpeed * movementDelta,
+            -movement.y / Math.max(1, magnitude) * moveSpeed * movementDelta
+          ];
           actor.group.position.x += displacement[0];
           actor.group.position.z += displacement[1];
         }
@@ -111,12 +190,14 @@ export function createAlexiaCrewRuntimeSystem({
       actor.update(dt, { position: actor.group.position, floorY });
     },
     shutdown(context = {}) {
+      activation?.powerOff();
       stop();
       ai?.bindCrewController?.(null);
       if (context.alexiaCrew === crewController) delete context.alexiaCrew;
       actor?.dispose?.();
       actor = null;
       ai = null;
+      activation = null;
     }
   };
 }
