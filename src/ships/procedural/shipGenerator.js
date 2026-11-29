@@ -108,6 +108,8 @@ export function createProceduralShip({
     bevelThickness: Math.min(0.65, height * 0.07)
   });
   hullGeometry.translate(0, 0, -height * 0.27);
+  // O casco é longitudinal no eixo -Z, como os demais modelos da frota.
+  hullGeometry.rotateX(Math.PI / 2);
   addMesh(hullGeometry, hullMaterial, [0, 0, 0], null, 'Procedural-Hull');
 
   // Raised command module and forward glazing.
