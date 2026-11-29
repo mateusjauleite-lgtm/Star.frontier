@@ -41,6 +41,7 @@ on:
       - feature/aurora-propulsion-warp-nacelle-interiors
   pull_request:
     branches:
+      - feature/alexia-positronic-gameplay
       - feature/alexia-chat-core
       - feature/core-runtime-foundation
       - feature/refinery-core-energy-final-validation
@@ -153,6 +154,8 @@ jobs:
 
       - name: Compile C++ core Runtime to WebAssembly
         run: npm run build:runtime:wasm --if-present
+      - name: Compile Alexia positronic movement kernel to WebAssembly
+        run: npm run build:positronic:wasm
 
       - name: Run project tests
         run: npm test --if-present
