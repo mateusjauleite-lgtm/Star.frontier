@@ -29,6 +29,9 @@ export function createAlexiaCrewRuntimeSystem({
 
   function stop() {
     moveTimeRemaining = 0;
+    if (isPlayerControlled()) {
+      return { accepted: false, reason: 'player-control-active', moving: false };
+    }
     actor?.core?.setMovement?.(0, 0);
     return { accepted: Boolean(actor), moving: false };
   }
@@ -91,7 +94,11 @@ export function createAlexiaCrewRuntimeSystem({
       context.alexiaCrew = crewController;
     },
     update(deltaSeconds) {
-      if (!actor || isPlayerControlled()) return;
+      if (!actor) return;
+      if (isPlayerControlled()) {
+        moveTimeRemaining = 0;
+        return;
+      }
       const dt = Math.max(0, Number(deltaSeconds) || 0);
       if (moveTimeRemaining > 0) {
         const state = actor.core.snapshot();
@@ -101,8 +108,11 @@ export function createAlexiaCrewRuntimeSystem({
         if (magnitude > 0) {
           const x = movement.x / Math.max(1, magnitude);
           const y = movement.y / Math.max(1, magnitude);
-          actor.group.position.x += x * moveSpeed * movementDelta;
-          actor.group.position.z -= y * moveSpeed * movementDelta;
+          const displacement = actor.group.userData?.positronicKernel?.movementDelta?.(
+            movement.x, movement.y, moveSpeed, movementDelta
+          ) || [x * moveSpeed * movementDelta, -y * moveSpeed * movementDelta];
+          actor.group.position.x += displacement[0];
+          actor.group.position.z += displacement[1];
         }
         moveTimeRemaining = Math.max(0, moveTimeRemaining - dt);
         if (moveTimeRemaining === 0) stop();

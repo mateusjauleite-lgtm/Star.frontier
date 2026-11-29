@@ -6,7 +6,6 @@ on:
       - main
       - feature/landing-autopilot-throttle-toggle
       - feature/lunar-world-core-2026-11-23
-      - feature/character-inventory-profiles
       - feature/planetary-transport-terrain-reference-cores
       - feature/dilithium-inventory-refinery-transfer
       - feature/deflector-core-runtime
@@ -40,9 +39,9 @@ on:
       - feature/central-physical-scale-2026-11-22
       - feature/earth-scale-mineral-field-labels-2026-11-22
       - feature/aurora-propulsion-warp-nacelle-interiors
-      - feature/character-inventory-profiles
   pull_request:
     branches:
+      - feature/alexia-positronic-gameplay
       - feature/alexia-chat-core
       - feature/core-runtime-foundation
       - feature/refinery-core-energy-final-validation
@@ -155,6 +154,8 @@ jobs:
 
       - name: Compile C++ core Runtime to WebAssembly
         run: npm run build:runtime:wasm --if-present
+      - name: Compile Alexia positronic movement kernel to WebAssembly
+        run: npm run build:positronic:wasm
 
       - name: Run project tests
         run: npm test --if-present
