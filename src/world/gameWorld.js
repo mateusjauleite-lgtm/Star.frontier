@@ -22,6 +22,7 @@ import { createCharacterAnimator } from '../character/characterAnimator.js';
 import { createCharacterWeaponController } from '../character/characterWeaponController.js';
 import { createCharacterPhysics } from '../character/characterPhysics.js';
 import { loadGravityKernel } from '../physics/gravityKernel.js';
+import { loadPositronicKernel } from '../character/positronic/positronicKernel.js';
 import { createPlanetaryGravitySystem } from '../physics/planetaryGravitySystem.js';
 import { createSolarSystemDynamics } from '../physics/solarSystemDynamics.js';
 import { createEarthTimeCore } from './earthTimeCore.js';
@@ -160,6 +161,7 @@ export async function createGameWorld({
   const shieldVisual = explorationShip.shieldVisual;
   shipFlightKernel = await loadShipFlightKernel();
   gravityKernel = await loadGravityKernel();
+  const positronicKernel = await loadPositronicKernel();
   solarSystemDynamics = createSolarSystemDynamics({ gravityKernel });
   const solarSystemPresentation = createSolarSystemPresentationAdapter(THREE, {
     visualUnitsPerMeter: EARTH_RENDER_RADIUS_UNITS / 6_371_008.8,
@@ -345,11 +347,12 @@ export async function createGameWorld({
   // O segundo ator é o corpo físico da Alexia. Seu core é independente do jogador;
   // a IA permanece única e será injetada pelo Runtime via Ship Computer.
   const alexiaCharacter = createCharacterSystem({
-    model: { gender: 'female', clothingColor: 0x2f7188, hairColor: 0x202b35 },
+    model: { gender: 'female', android: true, clothingColor: 0x2f7188, hairColor: 0x202b35 },
     physics: { gravityKernel },
     initialHeight: 8.91,
     audio: false
   });
+  alexiaCharacter.group.userData.positronicKernel = positronicKernel;
   alexiaCharacter.group.name = 'alexia-character-root';
   alexiaCharacter.group.position.set(2.35, 8.91, -18);
   alexiaCharacter.group.rotation.y = characterYaw + Math.PI / 2;
@@ -383,6 +386,7 @@ export async function createGameWorld({
     proceduralShipFactory: options => createProceduralShip({ THREE, ...options }),
     shipFlightKernel,
     gravityKernel,
+    positronicKernel,
     planetaryGravitySystem,
     solarSystemDynamics,
     solarSystemPresentation,
