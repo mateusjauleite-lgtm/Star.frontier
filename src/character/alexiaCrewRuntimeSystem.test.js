@@ -3,19 +3,23 @@ import assert from 'node:assert/strict';
 import { createAlexiaCrewRuntimeSystem } from './alexiaCrewRuntimeSystem.js';
 
 function makeActor() {
-  const state = { movement: { x: 0, y: 0 } };
+  const state = {
+    movement: { x: 0, y: 0 },
+    initialized: false,
+    disposed: false
+  };
   const actor = {
     group: { position: { x: 0, y: 8.91, z: 0 }, rotation: { y: 0 } },
     core: {
       snapshot: () => ({ movement: { ...state.movement } }),
       setMovement: (x, y) => { state.movement = { x, y }; }
     },
-    initialized: false,
-    disposed: false,
-    initialize() { this.initialized = true; },
+    get initialized() { return state.initialized; },
+    get disposed() { return state.disposed; },
+    initialize() { state.initialized = true; },
     update() {},
     getSnapshot() { return { movement: { ...state.movement } }; },
-    dispose() { this.disposed = true; }
+    dispose() { state.disposed = true; }
   };
   return actor;
 }
