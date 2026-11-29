@@ -5,6 +5,7 @@ import { createCharacterActorRuntimeSystem } from './characterActorRuntimeSystem
 function createDocumentMock() {
   const listeners = new Map();
   return {
+    listeners,
     addEventListener(name, callback) { listeners.set(name, callback); },
     removeEventListener(name) { listeners.delete(name); },
     dispatch(name, detail) { listeners.get(name)?.({ detail }); }
