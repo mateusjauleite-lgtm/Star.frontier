@@ -134,11 +134,11 @@ export function createCharacterIdentityRuntimeSystem({
     return entry.sprite;
   }
 
-  function syncProfile(profile) {
+  function syncProfile(profile, activeId = characterManager.getActiveId?.()) {
     if (!profile || typeof profile.id !== 'string' || !profile.id) return null;
     const identity = identityFor(profile);
     const actor = resolveActor(profile);
-    const active = characterManager.getActiveId?.() === profile.id;
+    const active = activeId === profile.id;
     const existing = entityManager.get(identity.entityId);
     const previousMetadata = existing?.metadata && typeof existing.metadata === 'object'
       ? existing.metadata
@@ -201,10 +201,9 @@ export function createCharacterIdentityRuntimeSystem({
     return entity;
   }
 
-  function syncAll() {
+  function syncAll(activeId = characterManager.getActiveId?.()) {
     const profiles = characterManager.list();
-    const activeId = characterManager.getActiveId?.();
-    for (const profile of profiles) syncProfile(profile);
+    for (const profile of profiles) syncProfile(profile, activeId);
     for (const [profileId, entry] of nameplates) {
       if (profiles.some(profile => profile.id === profileId)) continue;
       entry.group.remove(entry.sprite);
@@ -215,8 +214,9 @@ export function createCharacterIdentityRuntimeSystem({
     return entityManager.list?.({ type: 'character' }) ?? [];
   }
 
-  function handleSelection() {
-    syncAll();
+  function handleSelection(event) {
+    const selectedId = event?.detail?.profile?.id;
+    syncAll(selectedId || characterManager.getActiveId?.());
   }
 
   return {
