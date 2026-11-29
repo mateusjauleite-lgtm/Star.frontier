@@ -91,3 +91,40 @@ test('load limita a carga salva à capacidade e descarta telemetria transitória
   assert.equal(state.deflectorCoreTelemetry, null);
   assert.deepEqual(state.deflectorBranchConsumptionTotals, { valid: 3 });
 });
+
+
+test('migrates a legacy single-character save into a persistent roster', () => {
+  const storage = createMemoryStorage();
+  storage.setItem(STORAGE_KEY, JSON.stringify({ character: 'Mateus', credits: 250 }));
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage });
+
+  assert.equal(loadState(), true);
+  assert.equal(state.activeCharacterId, 'player-primary');
+  assert.equal(state.character, 'Mateus');
+  assert.deepEqual(state.characterProfiles, [{
+    id: 'player-primary',
+    kind: 'player',
+    name: 'Mateus',
+    createdAt: null,
+    updatedAt: null,
+    data: {}
+  }]);
+});
+
+test('restores the selected character from a multi-character save', () => {
+  const storage = createMemoryStorage();
+  storage.setItem(STORAGE_KEY, JSON.stringify({
+    character: 'Explorador',
+    activeCharacterId: 'alexia',
+    characterProfiles: [
+      { id: 'player-primary', kind: 'player', name: 'Explorador' },
+      { id: 'alexia', kind: 'companion', name: 'Alexia', data: { outfit: 'science' } }
+    ]
+  }));
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage });
+
+  assert.equal(loadState(), true);
+  assert.equal(state.activeCharacterId, 'alexia');
+  assert.equal(state.character, 'Alexia');
+  assert.equal(state.characterProfiles[1].data.outfit, 'science');
+});
