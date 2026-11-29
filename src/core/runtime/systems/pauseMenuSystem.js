@@ -53,7 +53,7 @@ export function createPauseMenuRuntimeSystem({
   };
 
   const setActiveNavigation = activeId => {
-    document.querySelectorAll('#pause-menu-actions .pause-nav-link').forEach(button => {
+    (document.querySelectorAll?.('#pause-menu-actions .pause-nav-link') || []).forEach(button => {
       const selected = button.id === activeId;
       button.classList.toggle('is-selected', selected);
       button.setAttribute('aria-pressed', String(selected));
