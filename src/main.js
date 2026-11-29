@@ -1150,7 +1150,10 @@ async function startGame() {
               health: snapshot.health,
               stamina: snapshot.stamina,
               grounded: snapshot.grounded,
-              inWorldFrame: activeCharacterProfileId === 'alexia-crew' ? false : characterInWorldFrame
+              inWorldFrame: activeCharacterProfileId === 'alexia-crew' ? false : characterInWorldFrame,
+              worldVelocity: activeCharacterProfileId !== 'alexia-crew' && characterInWorldFrame
+                ? { x: characterWorldVelocity.x, y: characterWorldVelocity.y, z: characterWorldVelocity.z }
+                : null
             };
           },
           restoreSession: (actor, session) => {
@@ -1164,6 +1167,10 @@ async function startGame() {
             if (Number.isFinite(session.health)) actor.core?.setHealth?.(session.health);
             if (Number.isFinite(session.stamina)) actor.core?.setStamina?.(session.stamina);
             if (typeof session.grounded === 'boolean') actor.core?.setGrounded?.(session.grounded);
+            actor.physics?.reset?.(actor.group?.position?.y ?? 0);
+            if (session.worldVelocity && [session.worldVelocity.x, session.worldVelocity.y, session.worldVelocity.z].every(Number.isFinite)) {
+              characterWorldVelocity.set(session.worldVelocity.x, session.worldVelocity.y, session.worldVelocity.z);
+            }
             if (session.inWorldFrame && actor !== alexiaCharacter && scene && actor.group.parent !== scene) {
               scene.attach(actor.group);
             } else if (!session.inWorldFrame && actor !== alexiaCharacter && shipVisual &&
@@ -1202,7 +1209,13 @@ async function startGame() {
               characterInWorldFrame = profile.data?.session
                 ? Boolean(profile.data.session.inWorldFrame)
                 : (previousProfile ? (previousProfile.id === 'alexia-crew' ? false : characterInWorldFrame) : false);
-              characterWorldGrounded = Boolean(profile.data?.session?.grounded ?? characterWorldGrounded ?? true);
+              characterWorldGrounded = Boolean(profile.data?.session?.grounded ?? true);
+              if (profile.data?.session?.worldVelocity) {
+                const velocity = profile.data.session.worldVelocity;
+                if ([velocity.x, velocity.y, velocity.z].every(Number.isFinite)) characterWorldVelocity.set(velocity.x, velocity.y, velocity.z);
+              } else {
+                characterWorldVelocity.set(0, 0, 0);
+              }
               if (!characterInWorldFrame && characterDeckFrame && actor.group.parent !== characterDeckFrame) {
                 characterDeckFrame.attach(actor.group);
               }
@@ -1393,19 +1406,8 @@ async function startGame() {
     characterDeckFrame.matrix.copy(shipVisual.matrixWorld);
     characterDeckFrame.matrixWorldNeedsUpdate = true;
     characterDeckFrame.updateMatrixWorld(true);
-    if (characterModel?.group) characterDeckFrame.attach(characterModel.group);
+    if (characterModel?.group && !characterInWorldFrame) characterDeckFrame.attach(characterModel.group);
     characterEquipment.initialize();
-    if (characterInWorldFrame && characterModel?.group && characterDeckFrame) {
-      scene.remove(characterModel.group);
-      characterDeckFrame.add(characterModel.group);
-      characterModel.group.position.set(0, 8.91, -18);
-      characterModel.group.rotation.set(0, characterYaw, 0);
-      characterInWorldFrame = false;
-      characterWorldGrounded = false;
-      characterWorldVelocity.set(0, 0, 0);
-      characterPhysics?.reset(characterModel.group.position.y);
-      characterCore.setGrounded(true);
-    }
 
     startupStage = 'integração do personagem e HUD';
     updateCharacterHUD();
