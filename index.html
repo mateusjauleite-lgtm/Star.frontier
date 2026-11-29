@@ -470,6 +470,7 @@
         <div id="pause-menu-actions">
           <button id="resume-btn" class="primary" type="button">CONTINUAR</button>
           <button id="pause-settings-btn" class="secondary" type="button">CONFIGURAÇÕES</button>
+          <button id="pause-memory-btn" class="secondary" type="button">GERENCIAMENTO DE MEMÓRIA</button>
           <button id="edit-character-hud-btn" class="secondary" type="button">EDITOR DE HUD</button>
           <button id="return-menu-btn" class="secondary" type="button">VOLTAR AO MENU</button>
         </div>
@@ -503,6 +504,27 @@
           <p class="settings-performance-readout">Desempenho: <b id="pause-fps-value">--</b> FPS (última leitura)</p>
           <button id="pause-settings-back-btn" class="secondary" type="button">VOLTAR</button>
         </section>
+
+        <section id="pause-memory-panel" class="pause-memory-panel hidden" aria-label="Gerenciamento de memória">
+          <header>
+            <div><small>RUNTIME · RECURSOS</small><h3>GERENCIAMENTO DE MEMÓRIA</h3></div>
+            <b id="pause-memory-state">AUTOMÁTICO</b>
+          </header>
+          <div class="pause-memory-grid">
+            <div><small>FPS</small><b id="pause-memory-fps">--</b></div>
+            <div><small>TEMPO DE QUADRO</small><b id="pause-memory-frame-time">--</b></div>
+            <div><small>GEOMETRIAS GPU</small><b id="pause-memory-geometries">--</b></div>
+            <div><small>TEXTURAS GPU</small><b id="pause-memory-textures">--</b></div>
+            <div><small>OBJETOS / MALHAS</small><b id="pause-memory-objects">--</b></div>
+            <div><small>TILES ATIVOS / LIMITE</small><b id="pause-memory-tiles">--</b></div>
+            <div><small>DEM EM CACHE / LIMITE</small><b id="pause-memory-dem">--</b></div>
+            <div><small>HEAP JAVASCRIPT</small><b id="pause-memory-heap">Não disponível</b></div>
+          </div>
+          <p id="pause-memory-profile">Perfil gráfico · nível adaptativo</p>
+          <small id="pause-memory-queues">As filas serão exibidas quando o mundo estiver carregado.</small>
+          <p class="pause-memory-note">A gestão é automática durante a gameplay. Recursos ainda usados pela nave, pelo personagem ou pela região ativa não são descartados para liberar memória.</p>
+          <button id="pause-memory-back-btn" class="secondary" type="button">VOLTAR</button>
+        </section>
       </div>
 
     </div>
@@ -513,7 +535,7 @@
       <div class="character-hud-editor-panel">
         <b>EDITOR DE HUD</b>
         <div class="hud-editor-tabs" role="group" aria-label="Escolher HUD para editar">
-          <button id="hud-editor-character-tab" class="active" type="button" data-hud-editor-target="character">HUD DO PERSONAGEM</button>
+          <button id="hud-editor-character-tab" class="active" type="button" data-hud-editor-target="character">HUD DE EXPLORAÇÃO</button>
           <button id="hud-editor-pilot-tab" type="button" data-hud-editor-target="pilot">HUD DO PILOTO</button>
         </div>
         <span id="hud-editor-hint">Arraste os elementos do HUD para ajustar suas posições.</span>

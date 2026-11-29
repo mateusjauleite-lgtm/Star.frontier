@@ -468,6 +468,17 @@ export function createTerrainRuntime({ options, layers }) {
       });
       layers.terrain.regionalSurface = regionalSurfaceRuntime.getStatus();
       layers.terrain.regionalDem = regionalDemProvider.getStatus();
+      layers.terrain.setMemoryBudget = ({ maxTiles, maxCachedTiles } = {}) => {
+        const surfaceApplied = Number.isFinite(maxTiles)
+          ? regionalSurfaceRuntime.setMaxTiles(maxTiles)
+          : false;
+        const demApplied = Number.isFinite(maxCachedTiles)
+          ? regionalDemProvider.setMaxCachedTiles(maxCachedTiles)
+          : false;
+        layers.terrain.regionalSurface = regionalSurfaceRuntime.getStatus();
+        layers.terrain.regionalDem = regionalDemProvider.getStatus();
+        return { surfaceApplied, demApplied };
+      };
       layers.terrain.syncSurfaceMaterials = () => regionalSurfaceRuntime.syncSurfaceMaterials();
       layers.terrain.setTextureDebug = enabled => regionalSurfaceRuntime.setTextureDebug(enabled);
       layers.terrain.prepareRegion = ({ latitudeDeg, longitudeDeg, altitudeMeters = 0 } = {}) => {

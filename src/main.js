@@ -61,6 +61,7 @@ import { isCharacterInsideAuroraHull } from './ships/hullCollision.js';
 import { createCharacterCameraController } from './core/runtime/camera/characterCameraController.js';
 import { createCameraInputController } from './core/runtime/camera/cameraInputController.js';
 import { createCameraRuntimeSystem } from './core/runtime/systems/cameraRuntimeSystem.js';
+import { createRuntimeMemoryManager } from './core/runtime/memory/memoryManager.js';
 
 const artificialGravityField = createArtificialGravityField();
 const shipShieldSystem = createShipShieldSystem(state);
@@ -1044,8 +1045,15 @@ async function startGame() {
       });
       cameraRuntimeInput = cameraRuntimeSystem.service.input;
       cameraRuntimeService = cameraRuntimeSystem.service;
+      const memoryManagerSystem = createRuntimeMemoryManager({
+        getRenderer: () => renderer,
+        getScene: () => scene,
+        getEarthSystem: () => earthSystem,
+        getQualityProfile: () => state.settings?.quality
+      });
       registerGameRuntimeSystems(runtimeBridge, {
         cameraRuntime: cameraRuntimeSystem,
+        memoryManager: memoryManagerSystem,
         audioManager,
         getAlexiaCharacter: () => alexiaCharacter,
         shipManagementTerminal,
@@ -1075,7 +1083,7 @@ async function startGame() {
         refinery: dilithiumRefinerySystem,
         warpCore: warpCorePowerSystem,
         mining: miningRuntimeSystem,
-        pauseMenu: { document, state, resetInputs: resetTransientState },
+        pauseMenu: { document, state, resetInputs: resetTransientState, memoryManager: memoryManagerSystem.service },
         character: {
           core: characterCore,
           resetTransientState,

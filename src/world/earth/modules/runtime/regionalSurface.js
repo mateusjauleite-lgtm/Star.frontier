@@ -622,6 +622,14 @@ export function createEarthRegionalSurfaceRuntime({
         }
       }
     },
+    setMaxTiles(value) {
+      if (!Number.isFinite(value) || value < 8) return false;
+      const next = Math.floor(value);
+      if (next === maxTiles) return true;
+      maxTiles = next;
+      lastCameraLocalPosition = null;
+      return true;
+    },
     getStatus() {
       const texturedTiles = [...active.values()].filter(mesh =>
         Boolean(mesh.material?.map?.image)

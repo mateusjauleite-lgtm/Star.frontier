@@ -653,7 +653,7 @@ select:focus {
 }
 
 #game-menu-modal .modal-card {
-  width: min(100%, 360px);
+  width: min(100%, 520px);
   padding: 22px;
   border: 1px solid var(--border);
   border-radius: 16px;
@@ -2756,4 +2756,39 @@ body * {
   .instrument-panel-toggle { min-height:32px; padding:5px 8px; font-size:8px; }
   .instrument-header #hud-user { font-size:9px; }
   .instrument-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 8px; }
+}
+
+
+/* Painel de memória da AURORA OS: leitura, sem comando manual de limpeza. */
+#game-menu-modal .pause-memory-panel {
+  display:flex; flex-direction:column; align-items:stretch; gap:12px; width:100%; text-align:left;
+}
+#game-menu-modal .pause-memory-panel.hidden { display:none !important; }
+.pause-memory-panel > header {
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  padding-bottom:9px; border-bottom:1px solid rgba(67,217,255,.22);
+}
+.pause-memory-panel > header div { display:flex; flex-direction:column; gap:4px; }
+.pause-memory-panel > header small { color:#7fa9ba; font-size:8px; letter-spacing:.12em; }
+.pause-memory-panel > header h3 { margin:0; color:var(--cyan); font-size:13px; }
+.pause-memory-panel > header > b { color:#8ef0bd; font-size:9px; letter-spacing:.08em; }
+.pause-memory-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.pause-memory-grid > div {
+  display:flex; min-width:0; flex-direction:column; gap:5px; padding:9px;
+  border:1px solid rgba(67,217,255,.18); border-radius:8px; background:rgba(3,17,32,.72);
+}
+.pause-memory-grid small { color:#7fa9ba; font-size:8px; letter-spacing:.05em; }
+.pause-memory-grid b { color:#e0f8ff; font-size:13px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+#pause-memory-profile { margin:0; color:#9cecff; font-size:10px; }
+#pause-memory-queues { color:#8caaba; font-size:9px; line-height:1.4; }
+.pause-memory-note {
+  margin:0; padding:9px; border-left:2px solid rgba(67,217,255,.55);
+  background:rgba(4,24,40,.55); color:#9bb8c7; font-size:9px; line-height:1.5;
+}
+@media(max-width:520px) {
+  #game-menu-modal { padding:10px; }
+  #game-menu-modal .modal-card { padding:15px; }
+  .pause-memory-grid { gap:6px; }
+  .pause-memory-grid > div { padding:7px; }
+  .pause-memory-grid b { font-size:11px; }
 }
