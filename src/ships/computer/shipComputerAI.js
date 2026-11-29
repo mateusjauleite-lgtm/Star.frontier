@@ -4,8 +4,8 @@ const DATABASE_VERSION = 3;
 const REPAIR_COMMAND_PREFIXES = ['repair', 'restore', 'reconcile'];
 const HISTORY_LIMIT = 300;
 const KNOWLEDGE_LIMIT = 500;
-const MEMORY_LIMIT_PER_BRANCH = 400;
-const SHARED_MEMORY_LIMIT = 300;
+const MEMORY_LIMIT_PER_BRANCH = 300;
+const SHARED_MEMORY_LIMIT = 150;
 const MEMORY_BRANCHES = Object.freeze([
   'reasoning', 'perception', 'learning', 'planning', 'navigation',
   'engineering', 'communication', 'mobility', 'diagnostics', 'security'
@@ -297,6 +297,7 @@ export function createShipComputerAI({
 
   function deactivateMemoryBranch() {
     memoryBranchActive = false;
+    memoryIndex.memoryIndexReset();
     persist();
     return { ok: true, saved: true };
   }
@@ -308,7 +309,7 @@ export function createShipComputerAI({
     if (!MEMORY_BRANCHES.includes(String(branch))) {
       return { accepted: false, reason: 'unknown-memory-branch' };
     }
-    const text = String(content ?? '').trim().slice(0, 4000);
+    const text = String(content ?? '').trim().slice(0, 3000);
     if (!text) return { accepted: false, reason: 'empty-memory-content' };
     const normalizedImportance = Math.max(0, Math.min(1, Number(importance) || 0));
     const entry = {
@@ -316,7 +317,7 @@ export function createShipComputerAI({
       branch: String(branch),
       type: String(type || 'experience').slice(0, 40),
       content: text,
-      tags: [...new Set((Array.isArray(tags) ? tags : [tags]).map(tag => String(tag).trim().slice(0, 48)).filter(Boolean))].slice(0, 24),
+      tags: [...new Set((Array.isArray(tags) ? tags : [tags]).map(tag => String(tag).trim().slice(0, 48)).filter(Boolean))].slice(0, 16),
       source: String(source || 'runtime').slice(0, 120),
       importance: normalizedImportance,
       metadata: metadata && typeof metadata === 'object' ? clone(metadata) : null,
