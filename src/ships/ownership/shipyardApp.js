@@ -220,7 +220,10 @@ export function createShipyardApp({ container, state, persist = () => {}, onConf
       editor.open(ship);
     };
     container.querySelector('[data-shipyard-open-editor]')?.addEventListener('click', openEditor);
-    container.querySelector('#shipyard-preview-canvas')?.addEventListener('click', openEditor);
+    container.querySelector('#shipyard-preview-canvas')?.addEventListener('click', () => {
+      const ship = ownership.getSnapshot().ships.find(item => item.id === pendingShipId);
+      if (ship?.editable) editor.open(ship);
+    });
 
     container.querySelector('[data-shipyard-confirm]')?.addEventListener('click', () => {
       const result = ownership.selectShip(pendingShipId);
