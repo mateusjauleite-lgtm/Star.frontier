@@ -1426,8 +1426,10 @@ async function startGame() {
     characterDeckFrame.matrix.copy(shipVisual.matrixWorld);
     characterDeckFrame.matrixWorldNeedsUpdate = true;
     characterDeckFrame.updateMatrixWorld(true);
-    const characterProfiles = getCharacterManager().list();
+    const characterManager = getCharacterManager();
+    const characterProfiles = characterManager.list();
     const profileById = new Map(characterProfiles.map(profile => [profile.id, profile]));
+    const activeProfileId = characterManager.getActiveId();
     const physicalActors = [
       ['player-primary', playerCharacterModel],
       ['alexia-crew', alexiaCharacter],
@@ -1435,8 +1437,26 @@ async function startGame() {
     ];
     for (const [profileId, actor] of physicalActors) {
       const group = actor?.group;
+      if (!group) continue;
       const session = profileById.get(profileId)?.data?.session;
-      if (group && !session?.inWorldFrame && group.parent !== characterDeckFrame) {
+      if (profileId !== activeProfileId) {
+        if (session?.inWorldFrame) {
+          if (earthReferenceFrames) earthReferenceFrames.attachToGlobal(group);
+          else scene.attach(group);
+        } else if (group.parent !== characterDeckFrame) {
+          characterDeckFrame.attach(group);
+        }
+        if (session?.position && [session.position.x, session.position.y, session.position.z].every(Number.isFinite)) {
+          group.position.set(session.position.x, session.position.y, session.position.z);
+        }
+        if (session?.rotation && [session.rotation.x, session.rotation.y, session.rotation.z].every(Number.isFinite)) {
+          group.rotation.set(session.rotation.x, session.rotation.y, session.rotation.z);
+        }
+        if (Number.isFinite(session?.health)) actor.core?.setHealth?.(session.health);
+        if (Number.isFinite(session?.stamina)) actor.core?.setStamina?.(session.stamina);
+        if (typeof session?.grounded === 'boolean') actor.core?.setGrounded?.(session.grounded);
+        if (session) actor.physics?.reset?.(group.position.y);
+      } else if (!session?.inWorldFrame && group.parent !== characterDeckFrame) {
         characterDeckFrame.attach(group);
       }
     }
