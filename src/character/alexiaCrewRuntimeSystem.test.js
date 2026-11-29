@@ -90,6 +90,7 @@ test('Runtime acessa o kernel positrônico pelo userData do grupo sem alterar o 
       }
     }
   };
+  actor.dispose = () => {};
   Object.freeze(actor);
   const runtime = createAlexiaCrewRuntimeSystem({ getActor: () => actor, moveSpeed: 2 });
   const context = {};
