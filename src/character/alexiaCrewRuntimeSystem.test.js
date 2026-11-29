@@ -143,7 +143,7 @@ test('a tripulante deixa de executar autonomia enquanto está sob controle do jo
     getActor: () => actor,
     isPlayerControlled: () => playerControlled
   });
-  const context = {};
+  const context = { shipComputerAI: makeAI() };
   runtime.initialize(context);
   assert.equal(context.alexiaCrew.powerOn().ok, true);
 
@@ -167,7 +167,7 @@ test('assumir controle manual cancela movimento autônomo sem sobrescrever o inp
     isPlayerControlled: () => playerControlled,
     moveSpeed: 2
   });
-  const context = {};
+  const context = { shipComputerAI: makeAI() };
   runtime.initialize(context);
   assert.equal(context.alexiaCrew.powerOn().ok, true);
 
