@@ -144,3 +144,29 @@ test('preserva referencial e posição próprios ao alternar entre jogador na Te
   assert.deepEqual(manager.get(second.id).data.session.position, { x: 2, y: 8, z: -18 });
   system.dispose();
 });
+
+
+test('reports a missing active actor as initialization failure without leaking the listener', () => {
+  const profile = { id: 'player-primary', name: 'Explorador', data: {} };
+  const documentRef = createDocumentMock();
+  let actorAvailable = false;
+  const actor = { id: 'player' };
+  const system = createCharacterActorRuntimeSystem({
+    manager: createManager([profile], profile.id),
+    documentRef,
+    resolveActor: () => actorAvailable ? actor : null
+  });
+
+  assert.equal(system.required, true);
+  assert.equal(system.initialize(), false);
+  assert.equal(system.getActiveActor(), null);
+  assert.equal(documentRef.listeners.has('starfrontier:character-selected'), false);
+
+  actorAvailable = true;
+  assert.equal(system.initialize(), true);
+  assert.equal(system.getActiveActor(), actor);
+  assert.equal(documentRef.listeners.has('starfrontier:character-selected'), true);
+  system.shutdown();
+  assert.equal(system.getActiveActor(), null);
+  assert.equal(documentRef.listeners.has('starfrontier:character-selected'), false);
+});
