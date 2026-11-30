@@ -1197,7 +1197,7 @@ async function startGame() {
               hudLayout: captureHudLayout('character')
             };
           },
-          restoreSession: (actor, session) => {
+          restoreSession: (actor, session, profile) => {
             if (!session) return;
             if (session.position && [session.position.x, session.position.y, session.position.z].every(Number.isFinite)) {
               actor.group.position.set(session.position.x, session.position.y, session.position.z);
@@ -2146,6 +2146,8 @@ function transferCharacterToWorldFrame() {
   const inheritedRotationVelocity = earthSystem?.getPlanetaryGravitySystem?.()
     ?.surfaceVelocityAt?.(launchPosition);
   characterWorldVelocity.set(...(inheritedRotationVelocity ?? [0, 0, 0]));
+  player.userData.characterFrameId = 'earth-global';
+  player.userData.worldVelocity = { x: characterWorldVelocity.x, y: characterWorldVelocity.y, z: characterWorldVelocity.z };
   characterInWorldFrame = true;
   characterWorldGrounded = false;
   characterCore.setGrounded(false);
@@ -2163,7 +2165,9 @@ function anchorCharacterToTerrestrialFrame(player, worldNormal) {
     player.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), worldNormal);
   }
   characterWorldGrounded = true;
+  player.userData.characterFrameId = 'earth-surface';
   characterWorldVelocity.set(0, 0, 0);
+  player.userData.worldVelocity = { x: 0, y: 0, z: 0 };
   characterCore.setGrounded(true);
   return true;
 }
