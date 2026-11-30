@@ -172,3 +172,27 @@ test('prepares the selected Earth destination without moving the actor or consum
   assert.equal(moved, false);
   assert.equal(consumed, 0);
 });
+
+
+test('transporte resolve o ator pelo ID permanente e preserva as coordenadas do outro personagem', () => {
+  const player = { position: { x: 1, y: 2, z: 3 }, userData: {} };
+  const alexia = { position: { x: -8, y: 4, z: 12 }, userData: {} };
+  const core = createPlanetaryTransportCore({
+    resolveDestination: destination => ({ position: { x: destination.longitudeDeg, y: 6, z: destination.latitudeDeg } }),
+    getActors: () => ({ 'player-primary': player, 'alexia-crew': alexia }),
+    moveActor: (actor, resolved, { actor: actorId }) => {
+      actor.position = { ...resolved.position };
+      actor.userData.lastTransportActorId = actorId;
+      return true;
+    }
+  });
+  core.registerDestination({ id: 'jaú', name: 'BT-01 Jaú', latitudeDeg: -22.2964, longitudeDeg: -48.5570 });
+
+  const result = core.teleport('jaú', { actor: 'alexia-crew', altitudeOffsetMeters: 2.2 });
+  assert.equal(result.ok, true);
+  assert.equal(result.actor, 'alexia-crew');
+  assert.deepEqual(alexia.position, { x: -48.5570, y: 6, z: -22.2964 });
+  assert.equal(alexia.userData.lastTransportActorId, 'alexia-crew');
+  assert.deepEqual(player.position, { x: 1, y: 2, z: 3 });
+  assert.equal(player.userData.lastTransportActorId, undefined);
+});
