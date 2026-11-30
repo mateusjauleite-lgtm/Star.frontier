@@ -5,7 +5,7 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;',
 export function createPlanetaryTransportTerminal({
   computer, root = globalThis.document?.body,
   onRequestMapPick = () => {}, onDestinationConfirmed = () => {}, onOpenChange = () => {},
-  terminalId = 'planetary-transport-console', mode = 'catalog', onReturnToShip = () => {}
+  terminalId = 'planetary-transport-console', mode = 'catalog', onReturnToShip = () => {}, getActorId = () => 'character'
 } = {}) {
   if (!computer || !root || typeof computer.connectTerminal !== 'function' || typeof computer.dispatch !== 'function') {
     throw new TypeError('O terminal AURORA exige o Ship Computer e uma raiz visual.');
@@ -59,7 +59,7 @@ export function createPlanetaryTransportTerminal({
         '</section></main><footer class="aurora-tp-footer"><span>BT-01 · JAÚ, SÃO PAULO, BRASIL</span><span>LINK AURORA-7: '+(connected ? 'CONECTADO' : 'OFFLINE')+'</span></footer>';
       panel.querySelector('[data-tp-close]')?.addEventListener('click', close);
       panel.querySelector('[data-tp-return]')?.addEventListener('click', () => {
-        const response = dispatch('returnToShip');
+        const response = dispatch('returnToShip', { actorId: getActorId() });
         if (!response?.ok || !response.result?.ok) {
           announce('Retorno recusado: '+(response?.result?.reason || response?.reason || 'falha de conexão'));
           refresh();
