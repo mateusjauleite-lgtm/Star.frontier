@@ -1752,6 +1752,7 @@ async function init3D() {
     computer: shipComputer, root: $('game-screen'),
     terminalId: 'terrestrial-transport-console', mode: 'return',
     onOpenChange: active => { terrestrialTransportConsoleActive = active; if (active) characterControls?.reset?.(); updateCharacterHUD(); },
+    getActorId: () => activeCharacterProfileId || 'player-primary',
     onReturnToShip: result => {
       terrestrialTransportConsoleActive = false;
       transporterDestinationId = null;
