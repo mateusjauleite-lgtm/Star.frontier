@@ -1440,6 +1440,24 @@ async function startGame() {
     if (!runtimeInitialized) {
       throw new Error('O Runtime não conseguiu inicializar seus sistemas.');
     }
+    const selectedCharacterProfile = getCharacterManager().getActive();
+    if (!selectedCharacterProfile || activeCharacterProfileId !== selectedCharacterProfile.id) {
+      throw new Error(
+        'Divergência na seleção do personagem: perfil persistido "' +
+        String(selectedCharacterProfile?.id || 'ausente') +
+        '", ator ativado "' + String(activeCharacterProfileId || 'ausente') + '".'
+      );
+    }
+    if (!characterModel?.group?.isObject3D || !characterModel.group.parent || !characterModel.group.visible) {
+      throw new Error(
+        'O ator "' + selectedCharacterProfile.id +
+        '" foi selecionado, mas não está visível e anexado à cena Three.js.'
+      );
+    }
+    if (selectedCharacterProfile.id === 'player-primary' &&
+        characterModel.group !== playerCharacterModel?.group) {
+      throw new Error('O perfil player-primary não está vinculado ao modelo 3D do Personagem 1.');
+    }
     // Referencial próprio: posição local preservada, sem herdar a hierarquia do casco.
     characterDeckFrame = new THREE.Group();
     characterDeckFrame.name = 'character-deck-reference-frame';
@@ -1451,6 +1469,11 @@ async function startGame() {
     characterDeckFrame.updateMatrixWorld(true);
     if (characterModel?.group) characterDeckFrame.attach(characterModel.group);
     characterEquipment.initialize();
+    if (characterModel?.group) {
+      characterModel.group.updateWorldMatrix(true, false);
+      updateCharacterCamera();
+      camera.updateMatrixWorld(true);
+    }
     if (characterInWorldFrame && characterModel?.group && characterDeckFrame) {
       scene.remove(characterModel.group);
       characterDeckFrame.add(characterModel.group);
@@ -2430,21 +2453,13 @@ function updateCharacterMovement(dt) {
 }
 
 function updateAlexiaInteraction(dt = 0) {
-  const button = $('character-action-btn');
-  const valid = Boolean(activeCharacterProfileId !== 'alexia-crew' && alexiaCharacter?.group && characterModel && shipVisual &&
+  const valid = Boolean(activeCharacterProfileId !== 'alexia-crew' && alexiaCharacter?.group && characterModel?.group && shipVisual &&
     characterCore.snapshot().mode === 'on-foot' && !characterInWorldFrame && !nearbyElevator && activeDeckIndex === 0);
   if (!valid) {
-    nearbyAlexiaInteraction = false;
+    alexiaCharacter?.core?.setMovement?.(0, 0);
     alexiaInteractionMenu?.close?.();
-    if (button && button.dataset.interaction === 'alexia') {
-      button.disabled = true; button.classList.remove('available');
-      button.dataset.interaction = ''; button.textContent = '◎ AÇÃO';
-    }
     return;
   }
-  const distanceSquared = characterModel.group.position.distanceToSquared(alexiaCharacter.group.position);
-  const available = distanceSquared <= 3.6 * 3.6;
-  nearbyAlexiaInteraction = available;
   if (alexiaFollowing && alexiaCrewController?.isOnline?.()) {
     const from = alexiaCharacter.group.position, target = characterModel.group.position;
     const dx = target.x - from.x, dz = target.z - from.z, distance = Math.hypot(dx, dz);
@@ -2463,21 +2478,6 @@ function updateAlexiaInteraction(dt = 0) {
       alexiaCharacter.group.rotation.y = Math.atan2(-dx, -dz);
       alexiaCharacter.core?.setMovement?.(0, 1);
     } else alexiaCharacter.core?.setMovement?.(0, 0);
-  }
-  if (available) {
-    if (button) {
-      button.disabled = false; button.dataset.interaction = 'alexia';
-      button.textContent = '◎ ALEXIA'; button.classList.add('available');
-    }
-    
-    alexiaInteractionMenu?.updatePosition?.();
-  } else {
-    if (alexiaInteractionMenu?.isOpen?.()) alexiaInteractionMenu.close();
-    if (button?.dataset.interaction === 'alexia') {
-      button.disabled = true; button.classList.remove('available');
-      button.dataset.interaction = ''; button.textContent = '◎ AÇÃO';
-    }
-    
   }
 }
 
@@ -3224,7 +3224,14 @@ function updateCharacterAction() {
   }
 
   const candidates = characterInteractionCandidates;
-  candidates[0].available = Boolean(nearbyAlexiaInteraction);
+  const alexiaContextAvailable = Boolean(
+    activeCharacterProfileId !== 'alexia-crew' &&
+    alexiaCharacter?.group &&
+    !characterInWorldFrame &&
+    !nearbyElevator &&
+    activeDeckIndex === 0
+  );
+  candidates[0].available = alexiaContextAvailable;
   candidates[1].available = Boolean(lightingConsoleInteractionAvailable || lightingConsoleActive);
   candidates[1].label = lightingConsoleActive ? '◎ ILUMINAÇÃO ABERTA' : '◎ INTERAGIR';
   candidates[2].available = Boolean(transporterActionAvailable);
@@ -3281,6 +3288,7 @@ function updateCharacterAction() {
 
   if (!characterInWorldFrame && shipVisual) {
     const consolePositions = {
+      alexia: alexiaCharacter?.group?.position,
       'ship-management': SHIP_MANAGEMENT_TERMINAL_LOCAL_POSITION,
       engineering: ENGINEERING_CONSOLE_LOCAL_POSITION,
       refinery: REFINERY_TERMINAL_LOCAL_POSITION,
@@ -3289,6 +3297,7 @@ function updateCharacterAction() {
       'pilot-console': PILOT_CONSOLE_LOCAL_POSITION
     };
     const consoleRadii = {
+      alexia: [3.6, 3.6],
       'ship-management': [SHIP_MANAGEMENT_TERMINAL_DISPLAY_RADIUS, SHIP_MANAGEMENT_TERMINAL_INTERACTION_RADIUS],
       engineering: [ENGINEERING_CONSOLE_DISPLAY_RADIUS, ENGINEERING_CONSOLE_INTERACTION_RADIUS],
       refinery: [REFINERY_TERMINAL_DISPLAY_RADIUS, REFINERY_TERMINAL_INTERACTION_RADIUS],
@@ -3310,8 +3319,14 @@ function updateCharacterAction() {
     for (const candidate of tracked) {
       candidate.available = candidate.available === true && snapshot.target?.id === candidate.id && snapshot.canInteract;
     }
+    nearbyAlexiaInteraction = Boolean(candidates[0].available);
+    if (!nearbyAlexiaInteraction && alexiaInteractionMenu?.isOpen?.()) {
+      alexiaInteractionMenu.close();
+    }
   } else {
+    nearbyAlexiaInteraction = false;
     positronicInteractionProximity.reset();
+    if (alexiaInteractionMenu?.isOpen?.()) alexiaInteractionMenu.close();
   }
 
   characterInteractionFallback.hidden = Boolean(nearbyElevator);
