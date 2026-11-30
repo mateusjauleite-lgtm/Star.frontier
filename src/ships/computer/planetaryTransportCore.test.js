@@ -196,3 +196,20 @@ test('transporte resolve o ator pelo ID permanente e preserva as coordenadas do 
   assert.deepEqual(player.position, { x: 1, y: 2, z: 3 });
   assert.equal(player.userData.lastTransportActorId, undefined);
 });
+
+
+test('retorno à nave também move somente o ator solicitado', () => {
+  const player = { position: { x: 4, y: 5, z: 6 } };
+  const alexia = { position: { x: 40, y: 50, z: 60 } };
+  const core = createPlanetaryTransportCore({
+    resolveDestination: () => null,
+    getActors: () => ({ 'player-primary': player, 'alexia-crew': alexia }),
+    moveActor: (actor, resolved) => { actor.position = { ...resolved.position }; return true; }
+  });
+  const result = core.transferToPosition({
+    id: 'ship-deck-2', position: { x: -12, y: 3.52, z: 27 }
+  }, { actor: 'alexia-crew' });
+  assert.equal(result.ok, true);
+  assert.deepEqual(alexia.position, { x: -12, y: 3.52, z: 27 });
+  assert.deepEqual(player.position, { x: 4, y: 5, z: 6 });
+});
