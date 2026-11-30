@@ -29,6 +29,7 @@ import { createCharacterAudio } from './character/characterAudio.js';
 import { createShipAudio } from './ships/shipAudio.js';
 import { audioManager } from './systems/audioManager.js';
 import { createCharacterEquipmentProfileManager } from './inventory/characterEquipmentProfiles.js';
+import { createCharacterEquipmentSystem } from './inventory/characterEquipment.js';
 const DILITHIUM_ORE_ITEM_ID = 'ore.dilithium.raw';
 import { isPilotConsoleInRange, attachCharacterToPilotConsole, returnCharacterToDeck, PILOT_CONSOLE_LOCAL_POSITION } from './ships/bridge/commandBridge.js';
 import { saveState as save, loadState as load } from './core/storage.js';
@@ -1168,20 +1169,25 @@ async function startGame() {
             }
             return actor || null;
           },
-          captureSession: actor => {
+          captureSession: (actor, profile) => {
             const snapshot = actor.core?.snapshot?.() || {};
             const position = actor.group?.position;
             const rotation = actor.group?.rotation;
+            const frameId = actor.group?.userData?.characterFrameId ||
+              (profile?.id === activeCharacterProfileId && characterInWorldFrame ? 'earth-global' : 'aurora-7');
+            const isWorldFrame = frameId === 'earth-global' || frameId === 'earth-surface';
             return {
+              actorId: profile?.id || null,
+              frameId,
               position: position ? { x: position.x, y: position.y, z: position.z } : null,
               rotation: rotation ? { x: rotation.x, y: rotation.y, z: rotation.z } : null,
               health: snapshot.health,
               stamina: snapshot.stamina,
               grounded: snapshot.grounded,
-              inWorldFrame: characterInWorldFrame,
-              worldVelocity: characterInWorldFrame
+              inWorldFrame: isWorldFrame,
+              worldVelocity: isWorldFrame && profile?.id === activeCharacterProfileId
                 ? { x: characterWorldVelocity.x, y: characterWorldVelocity.y, z: characterWorldVelocity.z }
-                : null,
+                : (actor.group?.userData?.worldVelocity || null),
               camera: {
                 mode: characterCameraMode,
                 pitch: characterPitch,
@@ -1191,7 +1197,7 @@ async function startGame() {
               hudLayout: captureHudLayout('character')
             };
           },
-          restoreSession: (actor, session) => {
+          restoreSession: (actor, session, profile) => {
             if (!session) return;
             if (session.position && [session.position.x, session.position.y, session.position.z].every(Number.isFinite)) {
               actor.group.position.set(session.position.x, session.position.y, session.position.z);
@@ -1203,8 +1209,13 @@ async function startGame() {
             if (Number.isFinite(session.stamina)) actor.core?.setStamina?.(session.stamina);
             if (typeof session.grounded === 'boolean') actor.core?.setGrounded?.(session.grounded);
             actor.physics?.reset?.(actor.group?.position?.y ?? 0);
+            const frameId = session.frameId || (session.inWorldFrame ? 'earth-global' : 'aurora-7');
+            actor.group.userData.characterFrameId = frameId;
             if (session.worldVelocity && [session.worldVelocity.x, session.worldVelocity.y, session.worldVelocity.z].every(Number.isFinite)) {
-              characterWorldVelocity.set(session.worldVelocity.x, session.worldVelocity.y, session.worldVelocity.z);
+              actor.group.userData.worldVelocity = { ...session.worldVelocity };
+              if (profile?.id === activeCharacterProfileId) {
+                characterWorldVelocity.set(session.worldVelocity.x, session.worldVelocity.y, session.worldVelocity.z);
+              }
             }
             if (session.inWorldFrame && scene && actor.group.parent !== scene) {
               scene.attach(actor.group);
@@ -1245,7 +1256,11 @@ async function startGame() {
             const session = profile.data?.session || null;
             characterInWorldFrame = session
               ? Boolean(session.inWorldFrame)
-              : (previousProfile ? (previousProfile.id === 'alexia-crew' ? false : characterInWorldFrame) : false);
+              : (actor.group?.userData?.characterFrameId === 'earth-global' || actor.group?.userData?.characterFrameId === 'earth-surface');
+            if (actor.group) {
+              actor.group.userData.characterFrameId = session?.frameId ||
+                (characterInWorldFrame ? 'earth-global' : 'aurora-7');
+            }
             characterWorldGrounded = session
               ? Boolean(session.grounded ?? true)
               : (previousProfile ? characterWorldGrounded : true);
@@ -1439,6 +1454,24 @@ async function startGame() {
     if (!runtimeInitialized) {
       throw new Error('O Runtime não conseguiu inicializar seus sistemas.');
     }
+    const selectedCharacterProfile = getCharacterManager().getActive();
+    if (!selectedCharacterProfile || activeCharacterProfileId !== selectedCharacterProfile.id) {
+      throw new Error(
+        'Divergência na seleção do personagem: perfil persistido "' +
+        String(selectedCharacterProfile?.id || 'ausente') +
+        '", ator ativado "' + String(activeCharacterProfileId || 'ausente') + '".'
+      );
+    }
+    if (!characterModel?.group?.isObject3D || !characterModel.group.parent || !characterModel.group.visible) {
+      throw new Error(
+        'O ator "' + selectedCharacterProfile.id +
+        '" foi selecionado, mas não está visível e anexado à cena Three.js.'
+      );
+    }
+    if (selectedCharacterProfile.id === 'player-primary' &&
+        characterModel.group !== playerCharacterModel?.group) {
+      throw new Error('O perfil player-primary não está vinculado ao modelo 3D do Personagem 1.');
+    }
     // Referencial próprio: posição local preservada, sem herdar a hierarquia do casco.
     characterDeckFrame = new THREE.Group();
     characterDeckFrame.name = 'character-deck-reference-frame';
@@ -1450,6 +1483,11 @@ async function startGame() {
     characterDeckFrame.updateMatrixWorld(true);
     if (characterModel?.group) characterDeckFrame.attach(characterModel.group);
     characterEquipment.initialize();
+    if (characterModel?.group) {
+      characterModel.group.updateWorldMatrix(true, false);
+      updateCharacterCamera();
+      camera.updateMatrixWorld(true);
+    }
     if (characterInWorldFrame && characterModel?.group && characterDeckFrame) {
       scene.remove(characterModel.group);
       characterDeckFrame.add(characterModel.group);
@@ -1714,28 +1752,35 @@ async function init3D() {
     computer: shipComputer, root: $('game-screen'),
     terminalId: 'terrestrial-transport-console', mode: 'return',
     onOpenChange: active => { terrestrialTransportConsoleActive = active; if (active) characterControls?.reset?.(); updateCharacterHUD(); },
-    onReturnToShip: () => {
+    getActorId: () => activeCharacterProfileId || 'player-primary',
+    onReturnToShip: result => {
       terrestrialTransportConsoleActive = false;
       transporterDestinationId = null;
       transporterDispatchBuffer.clear();
       transporterActionAvailable = false;
-      characterInWorldFrame = false;
-      characterWorldGrounded = false;
-      characterWorldVelocity.set(0, 0, 0);
-      if (characterDeckFrame && characterModel?.group) {
+      const returningActorId = result?.actor || activeCharacterProfileId || 'player-primary';
+      const returningActor = returningActorId === 'alexia-crew' ? alexiaCharacter : playerCharacterModel;
+      if (returningActor?.group && characterDeckFrame) {
         shipVisual?.updateWorldMatrix(true, false);
         if (shipVisual) {
           characterDeckFrame.matrix.copy(shipVisual.matrixWorld);
           characterDeckFrame.matrixWorldNeedsUpdate = true;
           characterDeckFrame.updateMatrixWorld(true);
         }
-        characterDeckFrame.attach(characterModel.group);
-        characterModel.group.position.set(DECK_2_TRANSPORTER_LAYOUT.platform.x, DECK_2_TRANSPORTER_LAYOUT.platform.y + 0.4, DECK_2_TRANSPORTER_LAYOUT.platform.z);
-        characterModel.group.rotation.set(0, characterYaw, 0);
+        characterDeckFrame.attach(returningActor.group);
+        returningActor.group.position.set(DECK_2_TRANSPORTER_LAYOUT.platform.x, DECK_2_TRANSPORTER_LAYOUT.platform.y + 0.4, DECK_2_TRANSPORTER_LAYOUT.platform.z);
+        returningActor.group.rotation.set(0, returningActor.group.rotation.y, 0);
+        returningActor.group.userData.characterFrameId = 'aurora-7';
+        returningActor.group.userData.worldVelocity = { x: 0, y: 0, z: 0 };
       }
-      characterCore.setGrounded(true);
-      characterPhysics?.reset(characterModel?.group?.position?.y ?? 0);
-      characterAnimator?.play('idle', { restart: true });
+      if (returningActorId === activeCharacterProfileId) {
+        characterInWorldFrame = false;
+        characterWorldGrounded = false;
+        characterWorldVelocity.set(0, 0, 0);
+        characterCore.setGrounded(true);
+        characterPhysics?.reset(characterModel?.group?.position?.y ?? 0);
+        characterAnimator?.play('idle', { restart: true });
+      }
       characterCameraInitialized = false;
       updateCharacterHUD();
       toast('Retorno concluído. Você está na plataforma do Deck 2.');
@@ -2102,6 +2147,8 @@ function transferCharacterToWorldFrame() {
   const inheritedRotationVelocity = earthSystem?.getPlanetaryGravitySystem?.()
     ?.surfaceVelocityAt?.(launchPosition);
   characterWorldVelocity.set(...(inheritedRotationVelocity ?? [0, 0, 0]));
+  player.userData.characterFrameId = 'earth-global';
+  player.userData.worldVelocity = { x: characterWorldVelocity.x, y: characterWorldVelocity.y, z: characterWorldVelocity.z };
   characterInWorldFrame = true;
   characterWorldGrounded = false;
   characterCore.setGrounded(false);
@@ -2119,7 +2166,9 @@ function anchorCharacterToTerrestrialFrame(player, worldNormal) {
     player.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), worldNormal);
   }
   characterWorldGrounded = true;
+  player.userData.characterFrameId = 'earth-surface';
   characterWorldVelocity.set(0, 0, 0);
+  player.userData.worldVelocity = { x: 0, y: 0, z: 0 };
   characterCore.setGrounded(true);
   return true;
 }
@@ -2429,21 +2478,13 @@ function updateCharacterMovement(dt) {
 }
 
 function updateAlexiaInteraction(dt = 0) {
-  const button = $('character-action-btn');
-  const valid = Boolean(activeCharacterProfileId !== 'alexia-crew' && alexiaCharacter?.group && characterModel && shipVisual &&
+  const valid = Boolean(activeCharacterProfileId !== 'alexia-crew' && alexiaCharacter?.group && characterModel?.group && shipVisual &&
     characterCore.snapshot().mode === 'on-foot' && !characterInWorldFrame && !nearbyElevator && activeDeckIndex === 0);
   if (!valid) {
-    nearbyAlexiaInteraction = false;
+    alexiaCharacter?.core?.setMovement?.(0, 0);
     alexiaInteractionMenu?.close?.();
-    if (button && button.dataset.interaction === 'alexia') {
-      button.disabled = true; button.classList.remove('available');
-      button.dataset.interaction = ''; button.textContent = '◎ AÇÃO';
-    }
     return;
   }
-  const distanceSquared = characterModel.group.position.distanceToSquared(alexiaCharacter.group.position);
-  const available = distanceSquared <= 3.6 * 3.6;
-  nearbyAlexiaInteraction = available;
   if (alexiaFollowing && alexiaCrewController?.isOnline?.()) {
     const from = alexiaCharacter.group.position, target = characterModel.group.position;
     const dx = target.x - from.x, dz = target.z - from.z, distance = Math.hypot(dx, dz);
@@ -2462,21 +2503,6 @@ function updateAlexiaInteraction(dt = 0) {
       alexiaCharacter.group.rotation.y = Math.atan2(-dx, -dz);
       alexiaCharacter.core?.setMovement?.(0, 1);
     } else alexiaCharacter.core?.setMovement?.(0, 0);
-  }
-  if (available) {
-    if (button) {
-      button.disabled = false; button.dataset.interaction = 'alexia';
-      button.textContent = '◎ ALEXIA'; button.classList.add('available');
-    }
-    
-    alexiaInteractionMenu?.updatePosition?.();
-  } else {
-    if (alexiaInteractionMenu?.isOpen?.()) alexiaInteractionMenu.close();
-    if (button?.dataset.interaction === 'alexia') {
-      button.disabled = true; button.classList.remove('available');
-      button.dataset.interaction = ''; button.textContent = '◎ AÇÃO';
-    }
-    
   }
 }
 
@@ -3083,8 +3109,9 @@ function executePlanetaryTransport() {
     return false;
   }
   if (!planetaryTransportTerminal || !characterModel || !transporterActionAvailable || characterCore.snapshot().mode !== 'on-foot') return false;
+  const actorId = activeCharacterProfileId || 'player-primary';
   const response = planetaryTransportTerminal.dispatch('teleport', {
-    destinationId: packet.destinationId, actor: 'character', altitudeOffsetMeters: 2.2
+    destinationId: packet.destinationId, actorId, altitudeOffsetMeters: 2.2
   });
   const result = response?.ok ? response.result : null;
   if (!result?.ok) {
@@ -3103,12 +3130,19 @@ function executePlanetaryTransport() {
   transporterActionAvailable = false;
   planetaryTransportTerminal.close();
   transporterConsoleActive = false;
-  characterInWorldFrame = true;
-  characterWorldGrounded = false;
-  characterWorldVelocity.set(0, 0, 0);
-  characterCore.setGrounded(false);
-  characterPhysics?.reset(characterModel.group.position.y);
-  characterAnimator?.play('idle', { restart: true });
+  const transportedActor = actorId === 'alexia-crew' ? alexiaCharacter : playerCharacterModel;
+  if (transportedActor?.group) {
+    transportedActor.group.userData.characterFrameId = 'earth-global';
+    transportedActor.group.userData.worldVelocity = { x: 0, y: 0, z: 0 };
+  }
+  if (actorId === activeCharacterProfileId) {
+    characterInWorldFrame = true;
+    characterWorldGrounded = false;
+    characterWorldVelocity.set(0, 0, 0);
+    characterCore.setGrounded(false);
+    characterPhysics?.reset(characterModel.group.position.y);
+    characterAnimator?.play('idle', { restart: true });
+  }
   updateCharacterHUD();
   toast('Teletransporte concluído. Você chegou ao destino terrestre.');
   return true;
@@ -3223,7 +3257,14 @@ function updateCharacterAction() {
   }
 
   const candidates = characterInteractionCandidates;
-  candidates[0].available = Boolean(nearbyAlexiaInteraction);
+  const alexiaContextAvailable = Boolean(
+    activeCharacterProfileId !== 'alexia-crew' &&
+    alexiaCharacter?.group &&
+    !characterInWorldFrame &&
+    !nearbyElevator &&
+    activeDeckIndex === 0
+  );
+  candidates[0].available = alexiaContextAvailable;
   candidates[1].available = Boolean(lightingConsoleInteractionAvailable || lightingConsoleActive);
   candidates[1].label = lightingConsoleActive ? '◎ ILUMINAÇÃO ABERTA' : '◎ INTERAGIR';
   candidates[2].available = Boolean(transporterActionAvailable);
@@ -3280,6 +3321,7 @@ function updateCharacterAction() {
 
   if (!characterInWorldFrame && shipVisual) {
     const consolePositions = {
+      alexia: alexiaCharacter?.group?.position,
       'ship-management': SHIP_MANAGEMENT_TERMINAL_LOCAL_POSITION,
       engineering: ENGINEERING_CONSOLE_LOCAL_POSITION,
       refinery: REFINERY_TERMINAL_LOCAL_POSITION,
@@ -3288,6 +3330,7 @@ function updateCharacterAction() {
       'pilot-console': PILOT_CONSOLE_LOCAL_POSITION
     };
     const consoleRadii = {
+      alexia: [3.6, 3.6],
       'ship-management': [SHIP_MANAGEMENT_TERMINAL_DISPLAY_RADIUS, SHIP_MANAGEMENT_TERMINAL_INTERACTION_RADIUS],
       engineering: [ENGINEERING_CONSOLE_DISPLAY_RADIUS, ENGINEERING_CONSOLE_INTERACTION_RADIUS],
       refinery: [REFINERY_TERMINAL_DISPLAY_RADIUS, REFINERY_TERMINAL_INTERACTION_RADIUS],
@@ -3299,6 +3342,7 @@ function updateCharacterAction() {
     const snapshot = positronicInteractionProximity.update(characterModel.group.position, tracked.map(candidate => ({
       id: candidate.id,
       name: candidate.target,
+      enabled: candidate.id !== 'alexia' || alexiaContextAvailable,
       position: consolePositions[candidate.id],
       displayRadius: consoleRadii[candidate.id][0],
       interactionRadius: consoleRadii[candidate.id][1],
@@ -3309,8 +3353,14 @@ function updateCharacterAction() {
     for (const candidate of tracked) {
       candidate.available = candidate.available === true && snapshot.target?.id === candidate.id && snapshot.canInteract;
     }
+    nearbyAlexiaInteraction = Boolean(candidates[0].available);
+    if (!nearbyAlexiaInteraction && alexiaInteractionMenu?.isOpen?.()) {
+      alexiaInteractionMenu.close();
+    }
   } else {
+    nearbyAlexiaInteraction = false;
     positronicInteractionProximity.reset();
+    if (alexiaInteractionMenu?.isOpen?.()) alexiaInteractionMenu.close();
   }
 
   characterInteractionFallback.hidden = Boolean(nearbyElevator);

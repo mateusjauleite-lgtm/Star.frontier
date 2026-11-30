@@ -228,17 +228,27 @@ export async function createGameWorld({
       });
       return { position: placement.worldPosition, normal: placement.worldNormal };
     },
-    getActors: () => ({ ship, character: characterModel.group }),
+    // IDs permanentes resolvem cada ator sem depender do personagem selecionado.
+    // "character" permanece como alias legado do Personagem 1.
+    getActors: () => ({
+      ship,
+      character: characterModel.group,
+      'player-primary': characterModel.group,
+      'alexia-crew': alexiaCharacter.group
+    }),
     moveActor: (actor, resolved, { actor: actorId, destination } = {}) => {
-      if (actorId === 'character' && destination?.id === 'ship-deck-2') {
+      const isCharacterActor = actorId === 'character' || actorId === 'player-primary' || actorId === 'alexia-crew';
+      if (isCharacterActor && destination?.id === 'ship-deck-2') {
         shipVisual.updateWorldMatrix(true, false);
         shipVisual.attach(actor);
         actor.position.copy(shipVisual.worldToLocal(resolved.position?.isVector3 ? resolved.position.clone() : new THREE.Vector3(resolved.position.x, resolved.position.y, resolved.position.z)));
         actor.quaternion.identity();
+        actor.userData.characterFrameId = 'aurora-7';
       } else {
-        if (actorId === 'character') scene.attach(actor);
+        if (isCharacterActor) scene.attach(actor);
         actor.position.copy(resolved.position);
         actor.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), resolved.normal);
+        if (isCharacterActor) actor.userData.characterFrameId = 'earth-global';
       }
       actor.updateMatrixWorld(true);
       return true;

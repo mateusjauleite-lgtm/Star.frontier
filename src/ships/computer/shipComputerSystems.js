@@ -111,8 +111,12 @@ export function registerShipComputerSystems(computer, { state, getShip, getShipY
         },
         teleport: (payload, context) => {
           if (context?.terminalId !== 'planetary-transport-console') return { ok: false, reason: 'transport-terminal-required' };
+          const actorId = String(payload?.actorId || payload?.actor || 'character');
+          if (!['character', 'player-primary', 'alexia-crew'].includes(actorId)) {
+            return { ok: false, reason: 'invalid-character-actor' };
+          }
           return planetaryTransportCore.teleport(payload?.destinationId, {
-            actor: 'character', altitudeOffsetMeters: payload?.altitudeOffsetMeters ?? 2.2
+            actor: actorId, altitudeOffsetMeters: payload?.altitudeOffsetMeters ?? 2.2
           });
         },
         returnToShip: (_payload, context) => {
@@ -124,12 +128,16 @@ export function registerShipComputerSystems(computer, { state, getShip, getShipY
           }
           const target = getShipTransporterPosition();
           if (!target?.position) return { ok: false, reason: 'ship-return-position-unavailable' };
+          const actorId = String(_payload?.actorId || _payload?.actor || 'character');
+          if (!['character', 'player-primary', 'alexia-crew'].includes(actorId)) {
+            return { ok: false, reason: 'invalid-character-actor' };
+          }
           return planetaryTransportCore.transferToPosition({
             id: 'ship-deck-2',
             name: 'Plataforma de transporte · Deck 2',
             position: target.position,
             normal: target.normal
-          }, { actor: 'character' });
+          }, { actor: actorId });
         }
       },
       getStatus: () => planetaryTransportCore.getStatus().state

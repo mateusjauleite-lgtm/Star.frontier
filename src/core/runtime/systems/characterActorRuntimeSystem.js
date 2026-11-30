@@ -65,15 +65,29 @@ export function createCharacterActorRuntimeSystem({
     if (profile) activate(profile);
   }
 
+  function shutdown() {
+    if (!initialized && !activeActor && !activeProfile) return;
+    if (activeActor && activeProfile) {
+      persistSession(activeProfile, activeActor);
+      onDeactivate(activeActor, activeProfile, null);
+    }
+    onDispose();
+    documentRef?.removeEventListener?.('starfrontier:character-selected', handleSelection);
+    activeProfile = null;
+    activeActor = null;
+    initialized = false;
+  }
+
   return {
     priority: 25,
+    required: true,
     initialize() {
       if (initialized) return false;
-      initialized = true;
-      documentRef?.addEventListener?.('starfrontier:character-selected', handleSelection);
       const profile = manager.getActive();
-      if (profile) activate(profile);
-      return Boolean(activeActor);
+      if (!profile || !activate(profile)) return false;
+      documentRef?.addEventListener?.('starfrontier:character-selected', handleSelection);
+      initialized = true;
+      return true;
     },
     activate,
     getActiveProfile() {
@@ -85,15 +99,7 @@ export function createCharacterActorRuntimeSystem({
     captureActiveSession() {
       return persistSession(activeProfile, activeActor);
     },
-    dispose() {
-      if (!initialized) return;
-      persistSession(activeProfile, activeActor);
-      if (activeActor && activeProfile) onDeactivate(activeActor, activeProfile, null);
-      onDispose();
-      documentRef?.removeEventListener?.('starfrontier:character-selected', handleSelection);
-      activeProfile = null;
-      activeActor = null;
-      initialized = false;
-    }
+    shutdown,
+    dispose: shutdown
   };
 }

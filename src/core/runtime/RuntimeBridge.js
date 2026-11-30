@@ -107,6 +107,9 @@ export function createRuntimeBridge(kernel) {
       validCallback(system.initialize, 'initialize');
       validCallback(system.update, 'update');
       validCallback(system.shutdown, 'shutdown');
+      if (system.required !== undefined && typeof system.required !== 'boolean') {
+        throw new TypeError('required deve ser um booleano quando informado.');
+      }
 
       systems.push({
         name,
@@ -115,6 +118,7 @@ export function createRuntimeBridge(kernel) {
         shutdown: system.shutdown,
         priority: Number.isFinite(system.priority) ? system.priority : 0,
         enabled: system.enabled !== false,
+        required: system.required === true,
         sequence: systems.length
       });
       return this;
@@ -132,7 +136,10 @@ export function createRuntimeBridge(kernel) {
           // Register before invoking initialize so partial allocations are also
           // released if this system throws halfway through its setup.
           initializedSystems.push(entry);
-          await entry.initialize?.(context);
+          const result = await entry.initialize?.(context);
+          if (entry.required && result === false) {
+            throw new Error('Sistema obrigatório "' + entry.name + '" recusou a inicialização.');
+          }
         }
         initialized = true;
         return true;
@@ -235,7 +242,7 @@ export function createRuntimeBridge(kernel) {
       disposed = true;
     },
     listSystems() {
-      return systems.map(({ name, priority, enabled }) => ({ name, priority, enabled }));
+      return systems.map(({ name, priority, enabled, required }) => ({ name, priority, enabled, required }));
     }
   };
 }

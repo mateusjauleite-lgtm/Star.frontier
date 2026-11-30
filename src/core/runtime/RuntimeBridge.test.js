@@ -256,3 +256,50 @@ test('RuntimeBridge invokes browser animation APIs with the global receiver', as
   assert.equal(callbacks.size, 0);
   await bridge.shutdown();
 });
+
+
+test('RuntimeBridge aborts and rolls back when a required system returns false', async () => {
+  const bridge = createRuntimeBridge(createFakeKernel());
+  const calls = [];
+  bridge.registerSystem('world', {
+    initialize: () => calls.push('world:init'),
+    shutdown: () => calls.push('world:stop')
+  });
+  bridge.registerSystem('character-actors', {
+    required: true,
+    initialize: () => { calls.push('character-actors:init'); return false; },
+    shutdown: () => calls.push('character-actors:stop')
+  });
+  bridge.registerSystem('gameplay', {
+    initialize: () => calls.push('gameplay:init')
+  });
+
+  await assert.rejects(
+    () => bridge.initialize(),
+    /Sistema obrigatório "character-actors" recusou a inicialização/
+  );
+  assert.deepEqual(calls, [
+    'world:init',
+    'character-actors:init',
+    'character-actors:stop',
+    'world:stop'
+  ]);
+  assert.equal(bridge.status, 'stopped');
+});
+
+test('RuntimeBridge preserves optional systems that return false', async () => {
+  const bridge = createRuntimeBridge(createFakeKernel());
+  const calls = [];
+  bridge.registerSystem('optional-system', {
+    initialize: () => { calls.push('optional:init'); return false; },
+    shutdown: () => calls.push('optional:stop')
+  });
+  bridge.registerSystem('gameplay', {
+    initialize: () => calls.push('gameplay:init')
+  });
+
+  assert.equal(await bridge.initialize(), true);
+  assert.deepEqual(calls, ['optional:init', 'gameplay:init']);
+  await bridge.shutdown();
+  assert.deepEqual(calls, ['optional:init', 'gameplay:init', 'optional:stop']);
+});
