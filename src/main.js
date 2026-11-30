@@ -3309,6 +3309,7 @@ function updateCharacterAction() {
     const snapshot = positronicInteractionProximity.update(characterModel.group.position, tracked.map(candidate => ({
       id: candidate.id,
       name: candidate.target,
+      enabled: candidate.id !== 'alexia' || alexiaContextAvailable,
       position: consolePositions[candidate.id],
       displayRadius: consoleRadii[candidate.id][0],
       interactionRadius: consoleRadii[candidate.id][1],
