@@ -1,7 +1,9 @@
 const ACCOUNT_AVATAR_PREFIX = 'account-avatar:';
 const AI_FORBIDDEN_COMMANDS = new Set([
-  'account', 'billing', 'delete-account', 'manage-permissions',
-  'switch-character', 'purchase', 'transfer-ownership'
+  'account', 'billing', 'delete-account', 'delete-character',
+  'manage-account', 'manage-permissions', 'modify-account-profile',
+  'modify-user-profile', 'purchase', 'reset-progress',
+  'revoke-session', 'switch-character', 'transfer-ownership'
 ]);
 
 function cleanText(value, maxLength = 80) {
@@ -134,7 +136,7 @@ export function createPlayerCharacterOrchestrator({ characterManager } = {}) {
     }
     if (source !== 'character-ai') return false;
     const character = characterManager.get(characterId);
-    if (!character || AI_FORBIDDEN_COMMANDS.has(String(command || '').trim())) return false;
+    if (!character || AI_FORBIDDEN_COMMANDS.has(String(command || '').trim().toLowerCase())) return false;
     return character.data?.runtimeRole !== 'account-avatar';
   }
 
