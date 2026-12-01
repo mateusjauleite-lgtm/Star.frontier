@@ -10,8 +10,8 @@ import { createCharacterWeaponController } from './characterWeaponController.js'
 import { createCharacterAudio } from './characterAudio.js';
 
 export function createCharacterSystem(options = {}) {
-  const model = createCharacterModel(options.model);
-  const core = createCharacterCore(options.initialState);
+  const model = options.modelInstance || createCharacterModel(options.model);
+  const core = options.core || createCharacterCore(options.initialState);
   const animator = createCharacterAnimator(model);
   const physics = createCharacterPhysics(options.physics);
   const weapon = createCharacterWeaponController(model);
