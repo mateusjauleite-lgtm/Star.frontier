@@ -51,7 +51,9 @@ Carrega e atualiza dados de perfil não secretos associados ao identificador est
 - perfil: nome de exibição, preferências e dados públicos/autorizados;
 - personagem: entidade fixa definida pelo jogo, com ID e nome estáveis.
 
-A tela de login não pergunta nacionalidade, nome de personagem ou seleção de personagem. A associação de conta a personagem acontece em etapa própria, segundo as regras do jogo, sem criar personagens duplicados por jogador.
+A tela de login não pergunta nacionalidade, nome de personagem ou seleção de personagem. Após a confirmação de uma sessão autenticada, o gerenciador central provisiona automaticamente um único avatar para a conta e registra o vínculo entre userId e characterId. Não existe criação manual de personagem no fluxo de entrada ou na AURORA OS. A associação é idempotente: autenticar novamente a mesma conta atualiza o vínculo existente, sem duplicar o avatar.
+
+Max e Alexia são entidades nativas da tripulação, com IDs, núcleos, memórias e sessões independentes. Eles não são o avatar da conta e não podem ser substituídos pelo personagem criado automaticamente para o usuário. O usuário autenticado pode receber permissão para assumir o controle de qualquer tripulante, mas essa permissão não transfere propriedade nem identidade.
 
 ### Runtime Bridge / Runtime
 
@@ -181,3 +183,16 @@ Mesmo antes da implementação multiplayer:
 - Falha de rede não é tratada como autenticação bem-sucedida.
 - Testes comprovam isolamento por playerId e ausência de dados sensíveis na Runtime Bridge.
 - Build e APK são validados sem regressões nos sistemas já aprovados.
+
+
+## Orquestração central de conta e personagens
+
+O módulo `PlayerCharacterOrchestrator` recebe somente um contexto de sessão já verificado pelo Account Manager/Authentication Service. Ele mantém em memória o vínculo da sessão e usa o registro de personagens para provisionar o avatar da conta com ID estável (`account-avatar:<userId>`, ou ID estável emitido pelo serviço de conta).
+
+- A criação do avatar é uma operação interna e automática; não é uma ação disponível na interface do jogador.
+- O registro identifica a origem `account`, o proprietário `ownerUserId`, o papel `account-avatar` e o núcleo/memória próprios.
+- Max e Alexia permanecem entidades nativas e não são renomeados nem apropriados pela conta.
+- O contexto enviado à IA contém somente campos públicos/autorizados do perfil (nome de exibição, idioma e país, quando disponíveis).
+- Senhas, tokens, códigos de recuperação e credenciais de provedores não entram no registro de personagens, na memória positrônica ou no Runtime.
+- A autoridade do usuário e a autoridade da IA são verificadas separadamente. A IA não pode administrar a conta, alterar permissões, comprar, transferir propriedade ou trocar o personagem controlado.
+- A integração com autenticação real ainda depende de Account Manager, Authentication Service e backend; o orquestrador não simula nem valida credenciais por conta própria.
