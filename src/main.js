@@ -29,6 +29,7 @@ import { createCharacterAudio } from './character/characterAudio.js';
 import { createShipAudio } from './ships/shipAudio.js';
 import { audioManager } from './systems/audioManager.js';
 import { createCharacterEquipmentProfileManager } from './inventory/characterEquipmentProfiles.js';
+import { createCharacterEquipmentSystem } from './inventory/characterEquipment.js';
 const DILITHIUM_ORE_ITEM_ID = 'ore.dilithium.raw';
 import { isPilotConsoleInRange, attachCharacterToPilotConsole, returnCharacterToDeck, PILOT_CONSOLE_LOCAL_POSITION } from './ships/bridge/commandBridge.js';
 import { saveState as save, loadState as load } from './core/storage.js';
