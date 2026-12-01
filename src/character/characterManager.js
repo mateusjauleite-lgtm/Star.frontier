@@ -131,7 +131,10 @@ export function createCharacterManager({
     if (next === activeId) return { accepted: true, changed: false, profile: get(next) };
     const previous = get(activeId);
     const target = get(next);
-    onActiveCharacterChange(target, previous);
+    const activationResult = onActiveCharacterChange(target, previous);
+    if (activationResult === false) {
+      return { accepted: false, reason: 'activation-failed', profile: previous };
+    }
     activeId = next;
     commit();
     return { accepted: true, changed: true, profile: get(next) };
