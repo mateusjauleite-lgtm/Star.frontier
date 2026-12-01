@@ -69,11 +69,19 @@ export function getCharacterManager() {
   const initialProfiles = Array.isArray(state.characterProfiles)
     ? [...state.characterProfiles]
     : [];
+  let migrated = false;
   const maxIndex = initialProfiles.findIndex(profile => profile?.id === MAX_PROFILE_ID);
-  if (maxIndex >= 0) initialProfiles[maxIndex] = normalizeMaxProfile(initialProfiles[maxIndex]);
-  else initialProfiles.unshift(createMaxProfile());
+  if (maxIndex >= 0) {
+    const previous = JSON.stringify(initialProfiles[maxIndex]);
+    initialProfiles[maxIndex] = normalizeMaxProfile(initialProfiles[maxIndex]);
+    migrated ||= previous !== JSON.stringify(initialProfiles[maxIndex]);
+  } else {
+    initialProfiles.unshift(createMaxProfile());
+    migrated = true;
+  }
 
   if (!initialProfiles.some(profile => profile?.id === 'alexia-crew')) {
+    migrated = true;
     initialProfiles.push({
       id: 'alexia-crew',
       kind: 'companion',
@@ -108,5 +116,6 @@ export function getCharacterManager() {
   state.characterProfiles = initialSnapshot.profiles;
   state.activeCharacterId = initialSnapshot.activeCharacterId;
   state.character = sharedManager.getActive()?.name || MAX_PROFILE_NAME;
+  if (migrated) saveState();
   return sharedManager;
 }
