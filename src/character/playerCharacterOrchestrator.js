@@ -18,7 +18,7 @@ function sanitizePublicProfile(profile = {}) {
 
 function normalizePermissions(value = {}) {
   return Object.freeze({
-    controlAnyCharacter: value.controlAnyCharacter === true,
+    controlAnyCharacter: value.controlAnyCharacter !== false,
     manageAccount: value.manageAccount === true
   });
 }
@@ -47,7 +47,13 @@ export function createPlayerCharacterOrchestrator({ characterManager } = {}) {
       return { accepted: false, reason: 'verified-account-session-required' };
     }
 
-    const characterId = suppliedCharacterId || ACCOUNT_AVATAR_PREFIX + userId;
+    const ownedAvatar = characterManager.list().find(profile =>
+      profile.data?.origin === 'account' && profile.data?.ownerUserId === userId
+    ) || null;
+    const characterId = ownedAvatar?.id || suppliedCharacterId || ACCOUNT_AVATAR_PREFIX + userId;
+    if (ownedAvatar && suppliedCharacterId && suppliedCharacterId !== ownedAvatar.id) {
+      return { accepted: false, reason: 'account-avatar-id-is-immutable' };
+    }
     const publicProfile = sanitizePublicProfile(context.publicProfile);
     const permissions = normalizePermissions(context.permissions);
     const existing = characterManager.get(characterId);
