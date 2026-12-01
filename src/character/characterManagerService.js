@@ -46,9 +46,11 @@ function normalizeMaxProfile(profile) {
 function dispatchCharacterSelection(profile, previous) {
   const documentRef = globalThis.document;
   if (!documentRef || typeof globalThis.CustomEvent !== 'function') return;
-  documentRef.dispatchEvent(new globalThis.CustomEvent('starfrontier:character-selected', {
-    detail: { profile, previous }
-  }));
+  const event = new globalThis.CustomEvent('starfrontier:character-selected', {
+    detail: { profile, previous },
+    cancelable: true
+  });
+  return documentRef.dispatchEvent(event);
 }
 
 function dispatchRosterChange(snapshot) {
