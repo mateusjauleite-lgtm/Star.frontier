@@ -4,6 +4,45 @@ import { createCharacterManager } from './characterManager.js';
 
 let sharedManager = null;
 
+const MAX_PROFILE_ID = 'player-primary';
+const MAX_PROFILE_NAME = 'Max';
+
+function createMaxProfile() {
+  return {
+    id: MAX_PROFILE_ID,
+    kind: 'player',
+    name: MAX_PROFILE_NAME,
+    data: {
+      identity: 'max-character',
+      coreId: 'max-character-core',
+      coreType: 'character',
+      runtimeRole: 'player-character',
+      memoryOwnerId: 'max-character-core'
+    }
+  };
+}
+
+function normalizeMaxProfile(profile) {
+  const current = profile && typeof profile === 'object' ? profile : createMaxProfile();
+  const data = current.data && typeof current.data === 'object' && !Array.isArray(current.data)
+    ? current.data
+    : {};
+  return {
+    ...current,
+    id: MAX_PROFILE_ID,
+    kind: 'player',
+    name: MAX_PROFILE_NAME,
+    data: {
+      ...data,
+      identity: 'max-character',
+      coreId: 'max-character-core',
+      coreType: 'character',
+      runtimeRole: 'player-character',
+      memoryOwnerId: 'max-character-core'
+    }
+  };
+}
+
 function dispatchCharacterSelection(profile, previous) {
   const documentRef = globalThis.document;
   if (!documentRef || typeof globalThis.CustomEvent !== 'function') return;
@@ -22,19 +61,17 @@ function dispatchRosterChange(snapshot) {
 
 /**
  * Lazily constructed so the legacy save is loaded before the roster is hydrated.
- * Both the menu and gameplay receive this same manager instance.
+ * Max and Alexia keep stable, independent identities in the same character roster.
  */
 export function getCharacterManager() {
   if (sharedManager) return sharedManager;
 
   const initialProfiles = Array.isArray(state.characterProfiles)
     ? [...state.characterProfiles]
-    : [{
-        id: 'player-primary',
-        kind: 'player',
-        name: state.character || 'Explorador',
-        data: {}
-      }];
+    : [];
+  const maxIndex = initialProfiles.findIndex(profile => profile?.id === MAX_PROFILE_ID);
+  if (maxIndex >= 0) initialProfiles[maxIndex] = normalizeMaxProfile(initialProfiles[maxIndex]);
+  else initialProfiles.unshift(createMaxProfile());
 
   if (!initialProfiles.some(profile => profile?.id === 'alexia-crew')) {
     initialProfiles.push({
@@ -49,13 +86,18 @@ export function getCharacterManager() {
     });
   }
 
+  const requestedActiveId = state.activeCharacterId;
+  const activeCharacterId = initialProfiles.some(profile => profile?.id === requestedActiveId)
+    ? requestedActiveId
+    : MAX_PROFILE_ID;
+
   sharedManager = createCharacterManager({
     profiles: initialProfiles,
-    activeCharacterId: state.activeCharacterId || 'player-primary',
+    activeCharacterId,
     persist(snapshot) {
       state.characterProfiles = snapshot.profiles;
       state.activeCharacterId = snapshot.activeCharacterId;
-      state.character = snapshot.profiles.find(profile => profile.id === snapshot.activeCharacterId)?.name || 'Explorador';
+      state.character = snapshot.profiles.find(profile => profile.id === snapshot.activeCharacterId)?.name || MAX_PROFILE_NAME;
       saveState();
     },
     onActiveCharacterChange: dispatchCharacterSelection,
@@ -65,6 +107,6 @@ export function getCharacterManager() {
   const initialSnapshot = sharedManager.snapshot();
   state.characterProfiles = initialSnapshot.profiles;
   state.activeCharacterId = initialSnapshot.activeCharacterId;
-  state.character = sharedManager.getActive()?.name || state.character || 'Explorador';
+  state.character = sharedManager.getActive()?.name || MAX_PROFILE_NAME;
   return sharedManager;
 }
