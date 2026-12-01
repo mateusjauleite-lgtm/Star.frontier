@@ -256,6 +256,7 @@ let refineryHologram = null;
 let characterAnimator = null;
 let characterWeaponController = null;
 let characterPhysics = null;
+let playerCharacterActor = null;
 let playerCharacterModel = null;
 let playerCharacterAnimator = null;
 let playerCharacterWeaponController = null;
@@ -1136,16 +1137,7 @@ async function startGame() {
         characterActors: {
           manager: getCharacterManager(),
           resolveActor: profile => {
-            if (profile.id === 'player-primary' && playerCharacterModel) {
-              return {
-                group: playerCharacterModel.group,
-                model: playerCharacterModel,
-                core: playerCharacterCore,
-                animator: playerCharacterAnimator,
-                weapon: playerCharacterWeaponController,
-                physics: playerCharacterPhysics
-              };
-            }
+            if (profile.id === 'player-primary') return playerCharacterActor || null;
             if (profile.id === 'alexia-crew') return alexiaCharacter;
             let actor = runtimeCharacterActors.get(profile.id);
             if (!actor && profile.id !== 'player-primary' && profile.id !== 'alexia-crew') {
@@ -1656,6 +1648,7 @@ async function init3D() {
     nearbyElevator,
     activeDeckIndex,
     characterModel,
+    playerCharacterActor,
     terrestrialTransportBase,
     alexiaCharacter,
     characterAnimator,
