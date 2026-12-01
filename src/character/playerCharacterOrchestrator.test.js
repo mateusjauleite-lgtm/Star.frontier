@@ -74,6 +74,12 @@ test('re-authentication updates the same avatar without creating duplicates', ()
   assert.equal(second.character.name, 'Mateus Leite');
   assert.equal(characterManager.list().filter(profile => profile.data?.ownerUserId === 'user-42').length, 1);
   assert.equal(orchestrator.getSnapshot().sessionId, 'session-two');
+  const changedId = orchestrator.bindAuthenticatedAccount({
+    userId: 'user-42', sessionId: 'session-three', verified: true,
+    characterId: 'different-avatar-id'
+  });
+  assert.equal(changedId.accepted, false);
+  assert.equal(changedId.reason, 'account-avatar-id-is-immutable');
 });
 
 test('does not let another account claim an existing account avatar ID', () => {
