@@ -62,7 +62,7 @@ export function createCharacterActorRuntimeSystem({
 
   function handleSelection(event) {
     const profile = event?.detail?.profile;
-    if (profile) activate(profile);
+    if (profile && !activate(profile)) event.preventDefault?.();
   }
 
   return {
