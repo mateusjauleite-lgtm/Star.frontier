@@ -6,6 +6,7 @@ import { createGameplayControlModeController } from './ui/gameplayControlModes.j
 import { registerGameplayActions } from './systems/gameplayActions.js';
 import { createMiningRuntimeSystem } from './systems/miningSystem.js';
 import { loadRuntimeKernel } from './core/runtime/RuntimeKernel.js';
+import { createBootManager } from './core/boot/bootManager.js';
 import { createRuntimeBridge } from './core/runtime/RuntimeBridge.js';
 import { createRuntimeVisibilityHandler } from './core/runtime/RuntimeVisibility.js';
 import { registerGameRuntimeSystems } from './core/runtime/systems/registerGameRuntimeSystems.js';
@@ -1046,33 +1047,53 @@ function loadingStep(percent, message) {
 /* INICIALIZAÇÃO DO APLICATIVO: carregamento -> JOGAR -> LOGIN -> MENU */
 async function bootApplication() {
   const loadingScreen = $('loading-screen');
+  const progressFill = $('loading-progress-fill');
+  const progressValue = $('loading-progress-value');
+  const statusLabel = $('loading-status');
 
-  // Reaproveita a mesma tela visual usada ao iniciar a missão após DECOLAR.
-  // Nesta etapa, o aplicativo prepara a interface e o menu; a cena 3D continua
-  // sendo inicializada no fluxo de DECOLAR, como já acontece atualmente.
+  // A tela de boot é exibida antes de iniciar qualquer preparação.
+  // O progresso abaixo vem apenas de etapas reais, sem percentuais ou atrasos artificiais.
   show('game-screen');
   loadingScreen?.classList.remove('hidden');
 
-  // Primeiro confirma que a interface de carregamento já está visível.
-  // Só depois conecta os controles de personagem e de pilotagem.
-  await loadingStep(8, 'Inicializando Star.frontier...');
-  initializeGameplayControlModes();
-  await new Promise(resolve => setTimeout(resolve, 180));
+  const stageMessages = {
+    'interface-visible': 'Preparando a interface inicial...',
+    'input-modes': 'Inicializando os modos de controle...'
+  };
+  const bootManager = createBootManager({
+    onChange(snapshot) {
+      if (progressFill) progressFill.style.width = snapshot.progress + '%';
+      if (progressValue) progressValue.textContent = snapshot.progress + '%';
+      if (statusLabel) {
+        statusLabel.textContent = snapshot.status === 'failed'
+          ? 'Falha na inicialização: ' + (snapshot.error?.message || 'erro desconhecido')
+          : stageMessages[snapshot.currentStage] || (snapshot.status === 'ready'
+            ? 'Inicialização concluída.'
+            : 'Preparando Star Frontier...');
+      }
+    }
+  });
 
-  const stages = [
-    [28, 'Carregando os sistemas do jogo...'],
-    [54, 'Preparando a interface do piloto...'],
-    [78, 'Carregando o menu principal...'],
-    [100, 'Inicialização concluída.']
-  ];
+  bootManager
+    .registerStage('interface-visible', {
+      weight: 1,
+      run: () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    })
+    .registerStage('input-modes', {
+      weight: 2,
+      required: false,
+      run: () => initializeGameplayControlModes()
+    });
 
-  for (const [percent, message] of stages) {
-    await loadingStep(percent, message);
-    await new Promise(resolve => setTimeout(resolve, 180));
+  try {
+    await bootManager.run();
+    loadingScreen?.classList.add('hidden');
+    show('startup-screen');
+  } catch (error) {
+    console.error('Falha durante a inicialização do Star Frontier:', error);
+    if (statusLabel) statusLabel.textContent = 'Não foi possível concluir a inicialização. Reinicie o aplicativo.';
+    throw error;
   }
-
-  loadingScreen?.classList.add('hidden');
-  show('startup-screen');
 }
 
 async function startGame() {
