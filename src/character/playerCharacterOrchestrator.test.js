@@ -74,6 +74,9 @@ test('re-authentication updates the same avatar without creating duplicates', ()
   assert.equal(second.character.name, 'Mateus Leite');
   assert.equal(characterManager.list().filter(profile => profile.data?.ownerUserId === 'user-42').length, 1);
   assert.equal(orchestrator.getSnapshot().sessionId, 'session-two');
+  assert.equal(orchestrator.authorizeControl({
+    source: 'user', characterId: 'alexia-crew', command: 'move'
+  }), true);
   const changedId = orchestrator.bindAuthenticatedAccount({
     userId: 'user-42', sessionId: 'session-three', verified: true,
     characterId: 'different-avatar-id'
@@ -126,7 +129,7 @@ test('shares only authorized public profile data with character AI and separates
     source: 'character-ai', characterId: 'alexia-crew', command: 'navigate'
   }), true);
   assert.equal(orchestrator.authorizeControl({
-    source: 'character-ai', characterId: 'alexia-crew', command: 'manage-permissions'
+    source: 'character-ai', characterId: 'alexia-crew', command: 'MANAGE-PERMISSIONS'
   }), false);
   assert.equal(orchestrator.authorizeControl({
     source: 'character-ai', characterId: 'account-avatar:user-42', command: 'move'
