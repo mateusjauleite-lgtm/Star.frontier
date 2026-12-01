@@ -1211,6 +1211,7 @@ async function startGame() {
             if (actor !== alexiaCharacter && actor.group) actor.group.visible = false;
           },
           onDispose: () => {
+            playerCharacterActor?.dispose?.();
             for (const actor of runtimeCharacterActors.values()) actor?.dispose?.();
             runtimeCharacterActors.clear();
           },
