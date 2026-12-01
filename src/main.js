@@ -7,6 +7,8 @@ import { registerGameplayActions } from './systems/gameplayActions.js';
 import { createMiningRuntimeSystem } from './systems/miningSystem.js';
 import { loadRuntimeKernel } from './core/runtime/RuntimeKernel.js';
 import { createBootManager } from './core/boot/bootManager.js';
+import { createDeviceManager } from './core/device/deviceManager.js';
+import { createDisplayMetricsAdapter } from './core/device/displayMetricsAdapter.js';
 import { createRuntimeBridge } from './core/runtime/RuntimeBridge.js';
 import { createRuntimeVisibilityHandler } from './core/runtime/RuntimeVisibility.js';
 import { registerGameRuntimeSystems } from './core/runtime/systems/registerGameRuntimeSystems.js';
@@ -78,6 +80,8 @@ const warpCorePowerSystem = createWarpCorePowerSystem({ state, persist: save });
 registerTextInteractionGuard();
 
 const $ = id => document.getElementById(id);
+const displayMetricsAdapter = createDisplayMetricsAdapter({ windowRef: window });
+const deviceManager = createDeviceManager({ getRenderer: () => renderer });
 const navigationSensorMap = createNavigationSensorMap({ roots: document.querySelectorAll('[data-navigation-sensor-map]') });
 
 // Os layouts do HUD são dados JSON simples; mantenha compatibilidade com WebViews sem structuredClone.
@@ -734,6 +738,15 @@ function applyTextureAnisotropy(root, activeRenderer, profile) {
   });
 }
 
+function applyDisplayMetrics(profile = getGraphicsQualityProfile(state.settings?.quality)) {
+  const viewport = displayMetricsAdapter.getSnapshot();
+  if (renderer && viewport.available) {
+    renderer.setPixelRatio(displayMetricsAdapter.getRenderPixelRatio(profile));
+    renderer.setSize(viewport.width, viewport.height);
+  }
+  return viewport;
+}
+
 function applyGraphicsSettings() {
   state.settings ||= {};
   state.settings.quality = normalizeGraphicsQuality(state.settings.quality);
@@ -742,8 +755,7 @@ function applyGraphicsSettings() {
   state.settings.simulationTimeScale = Number.isFinite(timeScale) && timeScale >= 0 ? timeScale : 1;
   solarSystemDynamics?.setTimeScale?.(state.settings.simulationTimeScale);
   if (renderer) {
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, profile.pixelRatioCap));
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    applyDisplayMetrics(profile);
     applyTextureAnisotropy(scene, renderer, profile);
   }
   save();
@@ -1058,6 +1070,7 @@ async function bootApplication() {
 
   const stageMessages = {
     'interface-visible': 'Preparando a interface inicial...',
+    'device-capabilities': 'Analisando os recursos disponíveis do aparelho...',
     'input-modes': 'Inicializando os modos de controle...'
   };
   const bootManager = createBootManager({
@@ -1079,8 +1092,18 @@ async function bootApplication() {
       weight: 1,
       run: () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     })
-    .registerStage('input-modes', {
+    .registerStage('device-capabilities', {
       weight: 2,
+      required: false,
+      run: async () => {
+        const snapshot = await deviceManager.getSnapshot();
+        globalThis.__starFrontierDeviceSnapshot = snapshot;
+        displayMetricsAdapter.getSnapshot();
+        return snapshot;
+      }
+    })
+    .registerStage('input-modes', {
+      weight: 1,
       required: false,
       run: () => initializeGameplayControlModes()
     });
@@ -1868,9 +1891,10 @@ async function init3D() {
 function resize3D() {
   if (!camera || !renderer) return;
 
-  camera.aspect = innerWidth / innerHeight;
+  const viewport = applyDisplayMetrics();
+  if (!viewport.available) return;
+  camera.aspect = viewport.width / viewport.height;
   camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
   scheduleHudLayouts();
 }
 
