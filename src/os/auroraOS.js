@@ -85,16 +85,6 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
         <b>${escapeHtml(active?.name || 'Nenhum personagem')}</b>
         <small>${active?.kind === 'companion' ? 'TRIPULANTE / NÚCLEO DE IA' : 'PERSONAGEM JOGÁVEL'} · NÚCLEO ${escapeHtml(activeCoreId)}</small>
       </section>
-      <section class="aurora-character-create">
-        <form data-character-create-form>
-          <label for="aurora-character-name">NOVO PERSONAGEM</label>
-          <div class="aurora-character-create-row">
-            <input id="aurora-character-name" name="characterName" maxlength="32" required placeholder="Nome do personagem">
-            <button class="aurora-action-button" type="submit">CRIAR PERFIL</button>
-          </div>
-          <small>O novo perfil terá identidade e dados persistentes próprios.</small>
-        </form>
-      </section>
       <section class="aurora-character-list" aria-label="Personagens cadastrados">
         ${profiles.map(profile => {
           const selected = profile.id === activeId;
@@ -125,24 +115,7 @@ export function createAuroraOS({ documentRef = globalThis.document, manager = au
         }).join('')}
       </section>
       <p class="aurora-footnote">Cada perfil tem uma entidade e um núcleo identificados por ID. As referências das ramificações de memória ficam associadas ao núcleo proprietário; o conteúdo não é compartilhado entre personagens.</p>
-      <p class="aurora-character-feedback" role="status" aria-live="polite"></p>
     `;
-
-    view.querySelector('[data-character-create-form]')?.addEventListener('submit', event => {
-      event.preventDefault();
-      const input = view.querySelector('#aurora-character-name');
-      const name = input?.value?.trim();
-      if (!name) return;
-      const result = rosterManager.create({ name, kind: 'player', data: {} });
-      if (!result.accepted) {
-        const feedback = view.querySelector('.aurora-character-feedback');
-        if (feedback) feedback.textContent = 'Não foi possível criar o perfil. Verifique o nome e tente novamente.';
-        return;
-      }
-      renderCharacters();
-      const feedback = view.querySelector('.aurora-character-feedback');
-      if (feedback) feedback.textContent = 'Perfil criado e salvo.';
-    });
 
     view.querySelectorAll('[data-character-select]').forEach(button => {
       button.addEventListener('click', () => {
@@ -827,15 +800,9 @@ function injectStyles(documentRef) {
     #menu-screen .aurora-lighting-header .aurora-action-row { display:flex; flex-wrap:wrap; gap:8px; }
     #menu-screen .aurora-lighting-card .aurora-slider-row input { width:100%; }
 
-    #menu-screen .aurora-character-active, #menu-screen .aurora-character-create, #menu-screen .aurora-character-card { min-width:0; padding:15px; border:1px solid rgba(93,177,216,.2); border-radius:13px; background:linear-gradient(145deg,rgba(12,39,62,.85),rgba(6,21,37,.92)); }
     #menu-screen .aurora-character-active { display:flex; flex-direction:column; gap:6px; margin-bottom:12px; }
     #menu-screen .aurora-character-active b { color:#eaf7ff; font-size:22px; }
     #menu-screen .aurora-character-active small, #menu-screen .aurora-character-info span { color:#76cfe9; font-size:9px; font-weight:800; letter-spacing:1px; }
-    #menu-screen .aurora-character-create { margin-bottom:12px; }
-    #menu-screen .aurora-character-create label { display:block; margin-bottom:7px; color:#b8d3e5; font-size:9px; font-weight:800; letter-spacing:.8px; }
-    #menu-screen .aurora-character-create-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; }
-    #menu-screen .aurora-character-create input { min-width:0; min-height:42px; padding:9px 11px; border:1px solid rgba(93,177,216,.3); border-radius:8px; background:rgba(2,12,23,.8); color:#eaf7ff; }
-    #menu-screen .aurora-character-create small { display:block; margin-top:8px; color:#829db2; font-size:9px; }
     #menu-screen .aurora-character-list { display:flex; flex-direction:column; gap:9px; }
     #menu-screen .aurora-character-card { display:flex; align-items:center; gap:12px; }
     #menu-screen .aurora-character-card.is-selected { border-color:rgba(110,231,255,.7); box-shadow:inset 3px 0 #6ee7ff; }
@@ -843,7 +810,6 @@ function injectStyles(documentRef) {
     #menu-screen .aurora-character-info { display:flex; flex:1; flex-direction:column; gap:4px; min-width:0; }
     #menu-screen .aurora-character-info b { color:#eaf7ff; font-size:14px; }
     #menu-screen .aurora-character-info small { overflow-wrap:anywhere; color:#829db2; font-size:9px; }
-    #menu-screen .aurora-character-feedback { min-height:16px; color:#83dcb9; font-size:10px; }
     #menu-screen .shipyard-layout { display:grid; grid-template-columns:minmax(220px,.82fr) minmax(0,1.55fr); gap:14px; align-items:start; }
     #menu-screen .shipyard-fleet, #menu-screen .shipyard-detail-card, #menu-screen .shipyard-preview-wrap, #menu-screen .shipyard-create-card { min-width:0; padding:14px; border:1px solid rgba(93,177,216,.2); border-radius:13px; background:linear-gradient(145deg,rgba(12,39,62,.85),rgba(6,21,37,.92)); }
     #menu-screen .shipyard-section-heading, #menu-screen .shipyard-preview-top { display:flex; align-items:center; justify-content:space-between; gap:10px; }
@@ -880,7 +846,6 @@ function injectStyles(documentRef) {
       #menu-screen .shipyard-layout { grid-template-columns:1fr; }
       #menu-screen .aurora-character-card { align-items:flex-start; flex-wrap:wrap; }
       #menu-screen .aurora-character-card .aurora-action-button { margin-left:54px; }
-      #menu-screen .aurora-character-create-row { grid-template-columns:1fr; }
       #menu-screen .shipyard-fleet-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
       #menu-screen #shipyard-preview-canvas { height:250px; }
     }
