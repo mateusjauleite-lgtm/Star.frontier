@@ -56,5 +56,5 @@ test('stage definitions are validated and immutable after boot starts', async ()
   boot.registerStage('one', { run: () => true });
   await boot.run();
   assert.throws(() => boot.registerStage('two', { run: () => true }), /antes do boot/);
-  assert.throws(() => boot.run(), /já foi iniciado/);
+  await assert.rejects(boot.run(), /já foi iniciado/);
 });
