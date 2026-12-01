@@ -328,6 +328,7 @@ export async function createGameWorld({
   const activeDeckIndex = 0;
   const nearbyElevator = false;
 
+  characterEquipment.initialize();
   // Max usa a mesma fachada de ator e ciclo de vida da Alexia, mas recebe
   // o núcleo lógico do jogador já criado pelo app para preservar integrações existentes.
   const playerCharacterActor = createCharacterSystem({
