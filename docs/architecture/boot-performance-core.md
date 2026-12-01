@@ -127,3 +127,11 @@ O projeto usa Capacitor 7 e Three.js na WebView. Dados como temperatura, memóri
 - Não usar percentuais fictícios ou atrasos artificiais para simular carregamento.
 - Não permitir que a apresentação visual atrase o carregamento técnico.
 - Validar build web, testes, APK e comportamento no Galaxy A34 antes de considerar a frente pronta.
+
+## Integração com contas e autenticação
+
+O Boot & Performance Core não autentica o jogador nem armazena credenciais. Quando a preparação técnica terminar, entrega o controle à experiência de entrada da AURORA OS. O cadastro, login, recuperação de acesso, perfil e gerenciamento de sessão pertencem à camada Account Manager / Authentication Service da AURORA OS.
+
+A sequência completa de boas-vindas, cadastro, login, recuperação e liberação do Runtime está especificada em [Account & Authentication Flow](./account-authentication-flow.md). A Runtime Bridge recebe somente um contexto mínimo de sessão validada; senhas e credenciais nunca são encaminhadas ao Runtime.
+
+A autenticação atual ainda é demonstrativa/local conforme o README. Não apresentar o fluxo como autenticação real até que o backend, verificação de e-mail, recuperação e armazenamento seguro de sessão estejam implementados e testados.
