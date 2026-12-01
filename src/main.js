@@ -21,6 +21,7 @@ import { createCharacterCore } from './character/characterCore.js';
 import { getCharacterManager } from './character/characterManagerService.js';
 import { createCharacterSystem } from './character/index.js';
 import { createCharacterHUD } from './character/characterHUD.js';
+import { createCharacterSwitchControl } from './ui/characterSwitchControl.js';
 import { createCharacterInteractionMenu } from './character/characterInteractionMenu.js';
 import { createCharacterInteractionManager } from './character/characterInteractionManager.js';
 import { createPositronicInteractionProximity } from './character/positronic/positronicInteractionProximity.js';
@@ -1125,18 +1126,24 @@ async function startGame() {
         getEarthSystem: () => earthSystem,
         getQualityProfile: () => state.settings?.quality
       });
+      const characterManager = getCharacterManager();
+      createCharacterSwitchControl({
+        manager: characterManager,
+        root: $('game-screen'),
+        onUnavailable: message => toast(message)
+      });
       registerGameRuntimeSystems(runtimeBridge, {
         cameraRuntime: cameraRuntimeSystem,
         memoryManager: memoryManagerSystem,
         audioManager,
         getAlexiaCharacter: () => alexiaCharacter,
-        characterManager: getCharacterManager(),
+        characterManager,
         onCharacterProfileChange: profile => {
           state.character = profile?.name || state.character;
           globalThis.__starFrontierActiveCharacterProfile = profile || null;
         },
         characterActors: {
-          manager: getCharacterManager(),
+          manager: characterManager,
           resolveActor: profile => {
             if (profile.id === 'player-primary') return playerCharacterActor || null;
             if (profile.id === 'alexia-crew') return alexiaCharacter;
