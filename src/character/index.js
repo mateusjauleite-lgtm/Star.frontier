@@ -166,3 +166,6 @@ export function createCharacterSystem(options = {}) {
 // Ambiente e sessão são independentes da identidade/modelo do personagem.
 export { createCharacterEnvironmentRouter } from './characterEnvironment.js';
 export { createCharacterSession } from './characterSession.js';
+
+// Orquestração da identidade da conta e do avatar provisionado automaticamente.
+export { createPlayerCharacterOrchestrator } from './playerCharacterOrchestrator.js';
