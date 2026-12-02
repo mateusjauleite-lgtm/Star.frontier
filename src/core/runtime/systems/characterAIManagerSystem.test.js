@@ -93,6 +93,15 @@ test('alternar Max e Alexia como personagem controlado não reinicializa a intel
   const originalInitialize = ai.snapshot;
   const provider = createAlexiaAIProviderAdapter({ getExistingAI: () => ai });
   const manager = createCharacterAIManager();
+  let maxInitializeCalls = 0;
+  const maxCore = createMaxCharacterAI();
+  const maxProvider = {
+    ...maxCore,
+    async initialize(context) {
+      maxInitializeCalls += 1;
+      return maxCore.initialize(context);
+    }
+  };
   const originalProvider = {
     ...provider,
     initialize(context) {
@@ -102,6 +111,7 @@ test('alternar Max e Alexia como personagem controlado não reinicializa a intel
   };
   const aiSystem = createCharacterAIManagerRuntimeSystem({
     manager,
+    maxProvider,
     alexiaProvider: originalProvider
   });
   const context = { shipComputerAI: ai };
@@ -135,6 +145,9 @@ test('alternar Max e Alexia como personagem controlado não reinicializa a intel
   active = max;
 
   assert.equal(initializeCalls, 1);
+  assert.equal(maxInitializeCalls, 1);
+  assert.equal(manager.get('max-character-core').status, 'online');
+  assert.equal(manager.getProvider('max-character-core'), maxProvider);
   assert.equal(manager.get('alexia-ai').status, 'online');
   assert.equal(manager.getProvider('alexia-ai'), originalProvider);
   assert.equal(ai.snapshot, originalInitialize);
