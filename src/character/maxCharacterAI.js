@@ -55,6 +55,7 @@ export function createMaxCharacterAI({
   databaseAdapter = null,
   reasoningAdapter = null,
   speechRecognitionFactory = null,
+  speechSynthesisAdapter = null,
   getActor = () => null,
   getWorldSnapshot = () => ({}),
   worldAdapter = null,
@@ -74,6 +75,7 @@ export function createMaxCharacterAI({
   let initialized = false;
   let disposed = false;
   let voiceRecognition = null;
+  let speechSynthesis = speechSynthesisAdapter || globalThis.speechSynthesis || null;
   let voiceState = 'unsupported';
   let reasoningMode = reasoningAdapter?.generateResponse ? 'injected' : 'local-fallback';
 
@@ -324,6 +326,37 @@ export function createMaxCharacterAI({
     return { ok: true, stopped: wasListening };
   }
 
+  function speak(text, { lang = 'pt-BR', rate = 1, pitch = 1 } = {}) {
+    const value = String(text ?? '').trim().slice(0, 4000);
+    if (!value) return { ok: false, reason: 'empty-speech' };
+    if (typeof speechSynthesis?.speakText === 'function') {
+      return speechSynthesis.speakText(value, { lang, rate, pitch });
+    }
+    const Utterance = globalThis.SpeechSynthesisUtterance;
+    if (!speechSynthesis || typeof speechSynthesis.speak !== 'function' || typeof Utterance !== 'function') {
+      return { ok: false, reason: 'speech-synthesis-unavailable' };
+    }
+    const utterance = new Utterance(value);
+    utterance.lang = lang;
+    utterance.rate = Math.max(0.5, Math.min(2, Number(rate) || 1));
+    utterance.pitch = Math.max(0, Math.min(2, Number(pitch) || 1));
+    try {
+      speechSynthesis.speak(utterance);
+      return { ok: true, queued: true };
+    } catch (error) {
+      return { ok: false, reason: String(error?.message || error) };
+    }
+  }
+
+  function stopSpeaking() {
+    try {
+      speechSynthesis?.cancel?.();
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, reason: String(error?.message || error) };
+    }
+  }
+
   function receiveWorldEvent(event) {
     if (!initialized || disposed || !event || typeof event !== 'object') return { accepted: false, reason: 'invalid-event' };
     const observation = {
@@ -457,6 +490,8 @@ export function createMaxCharacterAI({
     getConversationHistory,
     startVoiceRecognition,
     stopVoiceRecognition,
+    speak,
+    stopSpeaking,
     remember,
     recall,
     learn,
