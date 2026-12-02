@@ -73,7 +73,8 @@ export function createPlayerManager({
     }
   }
 
-  let activeId = registry.has(activePlayerId) ? activePlayerId : null;
+  // Persisted player records never restore an authenticated/local session as online.
+  let activeId = null;
 
   function snapshot() {
     return {
