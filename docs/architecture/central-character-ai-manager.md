@@ -30,11 +30,11 @@ O gerenciador de IA também não substitui o roster de personagens existente (`c
 - encerramento e remoção controlados;
 - snapshots de estado sem assumir a implementação interna de cada IA.
 
-## Integração posterior
+## Integração e evolução
 
-A integração com o Runtime deve acontecer somente após a auditoria do fluxo de inicialização de Max/Alexia. O adaptador da Alexia deve conectar o provedor já existente do Ship Computer, sem criar uma segunda IA. O provedor de Max será implementado separadamente e poderá evoluir para raciocínio, memória e autonomia próprios.
+A integração da Alexia com o Runtime foi adicionada por meio de um adaptador do provedor já existente do Ship Computer, sem criar uma segunda IA. O provedor de Max permanece independente e poderá evoluir para raciocínio, memória e autonomia próprios.
 
-A primeira entrega não altera `main.js`, `gameWorld.js`, o Ship Computer nem o fluxo de login. Isso evita misturar a nova camada de IA com a investigação da falha atual de inicialização.
+A integração não altera `main.js`, `gameWorld.js`, a implementação interna do Ship Computer nem o fluxo de login. O registro ocorre em `registerGameRuntimeSystems.js`, respeitando a ordem de inicialização do Runtime.
 
 ## Integração da IA existente da Alexia
 
