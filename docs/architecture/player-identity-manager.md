@@ -34,7 +34,7 @@ O controle ainda precisa ser validado pela autoridade da sessão/universo quando
 ## Fluxo atual
 
 1. O aplicativo restaura os registros de jogador, mas marca todas as sessões persistidas como offline.
-2. O dispositivo abre uma sessão local player-local.
+2. O dispositivo abre uma nova sessão local para o jogador estável player-local; o sessionId muda a cada inicialização.
 3. A sessão local recebe permissão de controle sobre o personagem inicial Max (player-primary), sem reivindicar sua propriedade.
 4. Uma conta autenticada só pode ser registrada com verified: true, accountId e sessionId.
 5. O avatar de conta é criado/reutilizado no Character Manager e vinculado como propriedade ao Player ID player:<accountId>.
@@ -53,7 +53,7 @@ src/character/playerManager.js oferece:
 - encerramento de sessão com verificação de sessionId;
 - persistência e restauração sem reativar sessões antigas.
 
-src/character/characterManagerService.js inicializa um Player Manager compartilhado ao lado do Character Manager. playerCharacterOrchestrator.js vincula contas autenticadas ao Player ID e ao avatar sem fundir as duas identidades.
+src/character/characterManagerService.js inicializa um Player Manager compartilhado ao lado do Character Manager e sincroniza a seleção de personagem com a sessão ativa após a aceitação do Runtime. playerCharacterOrchestrator.js vincula contas autenticadas ao Player ID e ao avatar sem fundir as duas identidades.
 
 ## Segurança e isolamento
 
