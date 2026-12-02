@@ -1,45 +1,104 @@
 import { createCharacterAIManager } from '../../../character/characterAIManager.js';
 
+const AGENTS = [
+  { id: 'max-character-core', name: 'Max', role: 'player-ai', providerKey: 'maxProvider' },
+  { id: 'alexia-ai', name: 'Alexia', role: 'shipboard-ai', providerKey: 'alexiaProvider' }
+];
+
 export function createCharacterAIManagerRuntimeSystem({
   manager = createCharacterAIManager(),
-  alexiaProvider
+  maxProvider = null,
+  alexiaProvider = null
 } = {}) {
   if (!manager || typeof manager.register !== 'function' ||
-      typeof manager.initialize !== 'function' || !alexiaProvider) {
-    throw new TypeError('O Runtime de IA precisa do gerenciador e do adaptador da Alexia.');
+      typeof manager.initialize !== 'function' || (!maxProvider && !alexiaProvider)) {
+    throw new TypeError('O Runtime de IA precisa do gerenciador e de pelo menos um provedor.');
   }
 
-  let registered = false;
+  const providers = { maxProvider, alexiaProvider };
+  const registeredIds = new Set();
+
+  function availableAgents() {
+    return AGENTS.filter(agent => providers[agent.providerKey]);
+  }
 
   return {
     priority: 36,
-    initialize(context = {}) {
+    async initialize(context = {}) {
       context.characterAIManager = manager;
-      const existingProvider = manager.getProvider?.('alexia-ai');
-      if (!existingProvider) {
-        const registration = manager.register({
-          id: 'alexia-ai',
-          name: 'Alexia',
-          role: 'shipboard-ai',
-          provider: alexiaProvider,
-          metadata: { source: 'ship-computer', ownsMemory: false }
-        });
-        if (!registration.accepted) return registration;
-      }
-      registered = true;
-      const provider = manager.getProvider('alexia-ai');
-      if (!provider) return { accepted: false, reason: 'alexia-provider-not-registered' };
-      context.alexiaAIProvider = provider;
+      const agents = availableAgents();
 
-      // Initialization failure is isolated to Alexia and never aborts Runtime boot.
-      return manager.initialize('alexia-ai', { shipComputerAI: context.shipComputerAI });
+      for (const agent of agents) {
+        const provider = providers[agent.providerKey];
+        const existing = manager.getProvider?.(agent.id);
+        if (!existing) {
+          const registration = manager.register({
+            id: agent.id,
+            name: agent.name,
+            role: agent.role,
+            provider,
+            metadata: {
+              source: agent.id === 'alexia-ai' ? 'ship-computer' : 'max-character-runtime',
+              ownsMemory: true
+            }
+          });
+          if (!registration.accepted) {
+            context.characterAIRegistrationErrors ||= {};
+            context.characterAIRegistrationErrors[agent.id] = registration.reason;
+            continue;
+          }
+        } else if (existing !== provider) {
+          // Never silently replace a live character intelligence with another instance.
+          context.characterAIRegistrationErrors ||= {};
+          context.characterAIRegistrationErrors[agent.id] = 'provider-instance-already-registered';
+          continue;
+        }
+
+        registeredIds.add(agent.id);
+        context[agent.id === 'alexia-ai' ? 'alexiaAIProvider' : 'maxAIProvider'] = manager.getProvider(agent.id);
+      }
+
+      // Each agent is initialized independently. A failure in one provider cannot
+      // prevent the other intelligence, Max, or the gameplay Runtime from starting.
+      const results = await Promise.all(agents.map(async agent => {
+        if (!registeredIds.has(agent.id)) {
+          return { id: agent.id, accepted: false, reason: context.characterAIRegistrationErrors?.[agent.id] || 'registration-failed' };
+        }
+        try {
+          const result = await manager.initialize(agent.id, {
+            ...context,
+            shipComputerAI: context.shipComputerAI,
+            characterActor: agent.id === 'max-character-core' ? providers.maxProvider?.getActor?.() : undefined
+          });
+          return { id: agent.id, ...result };
+        } catch (error) {
+          return { id: agent.id, accepted: false, reason: String(error?.message || error) };
+        }
+      }));
+
+      const online = results.filter(result => result.accepted).map(result => result.id);
+      const failed = results.filter(result => !result.accepted).map(result => result.id);
+      context.characterAIInitialization = { online, failed, results };
+      return { accepted: true, degraded: failed.length > 0, online, failed, results };
     },
-    update() {},
+    update(deltaSeconds) {
+      for (const agent of availableAgents()) {
+        if (!registeredIds.has(agent.id)) continue;
+        try {
+          providers[agent.providerKey]?.update?.(deltaSeconds);
+        } catch {
+          // A character AI update fault is isolated to its own provider.
+        }
+      }
+    },
     async shutdown(context = {}) {
-      if (registered) await manager.shutdown('alexia-ai');
-      if (context.alexiaAIProvider) delete context.alexiaAIProvider;
-      if (context.characterAIManager === manager) delete context.characterAIManager;
-      registered = false;
+      await Promise.all([...registeredIds].map(async id => {
+        try { await manager.shutdown(id); } catch { /* isolate provider shutdown faults */ }
+      }));
+      for (const key of ['maxAIProvider', 'alexiaAIProvider', 'characterAIManager', 'characterAIInitialization']) {
+        if (key in context) delete context[key];
+      }
+      registeredIds.clear();
     },
     getManager() {
       return manager;
