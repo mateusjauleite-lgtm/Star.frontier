@@ -125,6 +125,32 @@ export function createPlayerManager({
     return { accepted: true, player: get(playerId) };
   }
 
+  function openGuestSession({
+    id = 'player-local',
+    displayName = 'Explorador',
+    sessionId = 'local-session'
+  } = {}) {
+    const playerId = clean(id);
+    const session = clean(sessionId);
+    if (!playerId || !session) return { accepted: false, reason: 'invalid-player-session' };
+    const existing = registry.get(playerId);
+    if (existing && existing.kind !== 'guest') {
+      return { accepted: false, reason: 'player-kind-mismatch' };
+    }
+    const player = normalizePlayer({
+      ...(existing || {}),
+      id: playerId,
+      kind: 'guest',
+      displayName: clean(displayName, 48) || existing?.displayName || 'Explorador',
+      status: 'online',
+      sessionId: session
+    }, now());
+    registry.set(playerId, player);
+    if (!activeId) activeId = playerId;
+    commit();
+    return { accepted: true, player: get(playerId) };
+  }
+
   function registerAuthenticatedPlayer({
     userId,
     accountId = userId,
@@ -264,6 +290,7 @@ export function createPlayerManager({
 
   return Object.freeze({
     createGuestPlayer,
+    openGuestSession,
     registerAuthenticatedPlayer,
     attachCharacter,
     revokeCharacterAccess,
