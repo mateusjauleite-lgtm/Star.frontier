@@ -13,9 +13,10 @@ function uniqueIds(values) {
 }
 
 function normalizePermissions(value = {}) {
+  const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   return {
-    controlAnyCharacter: value.controlAnyCharacter !== false,
-    manageAccount: value.manageAccount === true
+    controlAnyCharacter: source.controlAnyCharacter !== false,
+    manageAccount: source.manageAccount === true
   };
 }
 
