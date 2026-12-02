@@ -30,13 +30,22 @@ function normalizePermissions(value = {}) {
  * Account credentials and bearer tokens are deliberately never accepted or stored.
  * Character creation remains a trusted system operation, not a player-facing flow.
  */
-export function createPlayerCharacterOrchestrator({ characterManager } = {}) {
+export function createPlayerCharacterOrchestrator({ characterManager, playerManager = null } = {}) {
   if (!characterManager ||
       typeof characterManager.get !== 'function' ||
       typeof characterManager.create !== 'function' ||
       typeof characterManager.update !== 'function' ||
       typeof characterManager.list !== 'function') {
     throw new TypeError('O gerenciador central precisa de um registro de personagens válido.');
+  }
+
+  if (playerManager && (
+    typeof playerManager.registerAuthenticatedPlayer !== 'function' ||
+    typeof playerManager.attachCharacter !== 'function' ||
+    typeof playerManager.setActivePlayer !== 'function' ||
+    typeof playerManager.endSession !== 'function'
+  )) {
+    throw new TypeError('O gerenciador de jogadores precisa implementar o contrato de identidade e sessão.');
   }
 
   let account = null;
@@ -97,8 +106,35 @@ export function createPlayerCharacterOrchestrator({ characterManager } = {}) {
       return { accepted: false, reason: result?.reason || 'avatar-provisioning-failed' };
     }
 
+    let playerId = null;
+    if (playerManager) {
+      const playerResult = playerManager.registerAuthenticatedPlayer({
+        userId,
+        accountId: userId,
+        sessionId,
+        displayName: publicProfile.displayName,
+        permissions,
+        verified: true
+      });
+      if (!playerResult?.accepted) {
+        return { accepted: false, reason: playerResult?.reason || 'player-registration-failed' };
+      }
+      const access = playerManager.attachCharacter(playerResult.player.id, characterId, {
+        ownership: 'owned'
+      });
+      if (!access?.accepted) {
+        return { accepted: false, reason: access?.reason || 'character-ownership-link-failed' };
+      }
+      const activated = playerManager.setActivePlayer(playerResult.player.id);
+      if (!activated?.accepted) {
+        return { accepted: false, reason: activated?.reason || 'player-session-activation-failed' };
+      }
+      playerId = playerResult.player.id;
+    }
+
     account = Object.freeze({
       userId,
+      playerId,
       sessionId,
       characterId,
       publicProfile,
@@ -111,6 +147,7 @@ export function createPlayerCharacterOrchestrator({ characterManager } = {}) {
     if (!account) return null;
     return {
       userId: account.userId,
+      playerId: account.playerId,
       sessionId: account.sessionId,
       characterId: account.characterId,
       publicProfile: { ...account.publicProfile },
@@ -141,6 +178,9 @@ export function createPlayerCharacterOrchestrator({ characterManager } = {}) {
   }
 
   function clearAccount() {
+    if (account?.playerId && playerManager) {
+      playerManager.endSession(account.playerId, account.sessionId);
+    }
     account = null;
   }
 
