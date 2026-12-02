@@ -66,7 +66,11 @@ export function createPlayerManager({
   const registry = new Map();
   for (const raw of players) {
     const player = normalizePlayer(raw, now());
-    if (player && !registry.has(player.id)) registry.set(player.id, player);
+    if (player && !registry.has(player.id)) {
+      player.status = 'offline';
+      player.sessionId = null;
+      registry.set(player.id, player);
+    }
   }
 
   let activeId = registry.has(activePlayerId) ? activePlayerId : null;
@@ -277,13 +281,15 @@ export function createPlayerManager({
     const restored = new Map();
     for (const raw of (Array.isArray(value.players) ? value.players : [])) {
       const player = normalizePlayer(raw, now());
-      if (player && !restored.has(player.id)) restored.set(player.id, player);
+      if (player && !restored.has(player.id)) {
+        player.status = 'offline';
+        player.sessionId = null;
+        restored.set(player.id, player);
+      }
     }
     registry.clear();
     for (const [id, player] of restored) registry.set(id, player);
-    activeId = registry.get(value.activePlayerId)?.status === 'online'
-      ? value.activePlayerId
-      : null;
+    activeId = null;
     commit();
     return true;
   }
