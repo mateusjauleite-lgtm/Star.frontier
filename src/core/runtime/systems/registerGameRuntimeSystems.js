@@ -20,6 +20,9 @@ import { createRefineryTerminalRuntimeSystem } from '../../../ships/computer/ref
 import { createDeflectorTerminalRuntimeSystem } from '../../../ships/computer/deflectorTerminalController.js';
 import { createDilithiumMatrixTerminalRuntimeSystem } from '../../../ships/computer/dilithiumMatrixTerminalController.js';
 import { createAlexiaCrewRuntimeSystem } from '../../../character/alexiaCrewRuntimeSystem.js';
+import { createCharacterAIManager } from '../../../character/characterAIManager.js';
+import { createAlexiaAIProviderAdapter } from '../../../character/alexiaAIProviderAdapter.js';
+import { createCharacterAIManagerRuntimeSystem } from './characterAIManagerSystem.js';
 import { createAudioMicrophoneRuntimeSystem } from './audioMicrophoneSystem.js';
 
 export function registerGameRuntimeSystems(runtime, dependencies) {
@@ -54,7 +57,9 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
     getAlexiaCharacter = () => null,
     onAlexiaCrewReady = () => {},
     cameraRuntime = null,
-    memoryManager = null
+    memoryManager = null,
+    characterAIManager: suppliedCharacterAIManager = null,
+    maxAIProvider = null
   } = dependencies;
   const warpCore = suppliedWarpCore || createWarpCorePowerSystem({ state, persist: saveState });
   const deflector = suppliedDeflector || createDeflectorRuntimeSystem({
@@ -78,6 +83,17 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
     ? { ...shipComputer, onboardAI: shipComputer.onboardAI || null, registerSystems: () => shipComputer.registerSystems(deflector) }
     : shipComputer;
   runtime.registerSystem('ship-computer', createShipComputerRuntimeSystem(shipComputerRuntime));
+  if (shipComputerRuntime?.onboardAI || maxAIProvider) {
+    const characterAIManager = suppliedCharacterAIManager || createCharacterAIManager();
+    const alexiaAIProvider = shipComputerRuntime?.onboardAI
+      ? createAlexiaAIProviderAdapter({ getExistingAI: () => shipComputer?.onboardAI || null })
+      : null;
+    runtime.registerSystem('character-ai-manager', createCharacterAIManagerRuntimeSystem({
+      manager: characterAIManager,
+      maxProvider: maxAIProvider,
+      alexiaProvider: alexiaAIProvider
+    }));
+  }
   runtime.registerSystem('alexia-crew', createAlexiaCrewRuntimeSystem({
     getActor: getAlexiaCharacter,
     isPlayerControlled: isAlexiaPlayerControlled,

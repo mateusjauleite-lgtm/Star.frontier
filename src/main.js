@@ -21,6 +21,7 @@ import { EXTERNAL_ELEVATOR_CONFIG } from './ships/externalElevator.js';
 import { getLandingSite } from './ships/flight/landingSites.js';
 import { state, resetTransientState } from './core/state.js';
 import { createCharacterCore } from './character/characterCore.js';
+import { createMaxCharacterAI } from './character/maxCharacterAI.js';
 import { getCharacterManager } from './character/characterManagerService.js';
 import { createCharacterSystem } from './character/index.js';
 import { createCharacterHUD } from './character/characterHUD.js';
@@ -1177,6 +1178,18 @@ async function startGame() {
         onUnavailable: message => toast(message)
       });
       registerGameRuntimeSystems(runtimeBridge, {
+        maxAIProvider: createMaxCharacterAI({
+          databaseAdapter: {
+            load: () => state.maxCharacterAIDatabase || null,
+            save: database => { state.maxCharacterAIDatabase = database; save(); }
+          },
+          getActor: () => playerCharacterActor,
+          getWorldSnapshot: () => ({
+            ship: shipComputer.getSnapshot(),
+            character: playerCharacterActor?.getSnapshot?.() || null,
+            activeCharacterId: characterManager.getActive()?.id || null
+          })
+        }),
         cameraRuntime: cameraRuntimeSystem,
         memoryManager: memoryManagerSystem,
         audioManager,
