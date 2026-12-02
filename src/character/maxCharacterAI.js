@@ -213,6 +213,14 @@ export function createMaxCharacterAI({
         response: memories.length ? 'Estas são algumas lembranças recentes: ' + memories.join('; ') : 'Ainda não tenho lembranças registradas. Podemos construir minha memória com nossas experiências.'
       };
     }
+    const rememberMatch = command.match(/^(?:lembre|guarde|anote)(?: que)? (.+)$/);
+    if (rememberMatch?.[1]) {
+      const result = remember(rememberMatch[1], { source: 'explicit-conversation-memory', tags: ['conversation'] });
+      return {
+        intent: 'memory-save',
+        response: result.accepted ? 'Entendido. Vou guardar isso na minha memória.' : 'Não consegui registrar essa lembrança.'
+      };
+    }
     if (/\b(o que voce ve|o que esta acontecendo|observe o ambiente)\b/.test(command)) {
       const world = getWorldState();
       return { intent: 'world-observation', response: world.available === false
