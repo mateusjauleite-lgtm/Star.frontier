@@ -64,3 +64,42 @@ A troca de personagem controlado não chama o ciclo de vida do gerenciador de IA
 - `src/character/alexiaAIProviderAdapter.js`: adaptador sem criação de IA.
 - `src/core/runtime/systems/characterAIManagerSystem.js`: registro e ciclo de vida isolado no Runtime.
 - Testes de identidade, encaminhamento, memória/histórico, voz, encerramento e falha isolada.
+
+## Núcleo de inteligência independente do Max
+
+A auditoria confirmou que `characterCore.js` é o núcleo lógico físico do avatar (saúde, postura, movimento, equipamento e eventos), e `character/index.js` agrega modelo, animação, física, arma e áudio. Nenhum deles implementava personalidade, memória conversacional, raciocínio ou autonomia de IA.
+
+A IA do Max foi adicionada em `src/character/maxCharacterAI.js`, registrada com o ID estável `max-character-core` e conectada ao Runtime por `main.js`. Ela recebe o ator e o estado do mundo por callbacks; não importa nem modifica o núcleo físico. Seu banco persistente é separado em `state.maxCharacterAIDatabase`, sem ler o banco `state.shipComputerAIDatabase` da Alexia.
+
+### Capacidades presentes no núcleo
+
+- Identidade e personalidade próprias, persistidas separadamente.
+- Memória de longo prazo, conhecimento, observações e histórico de conversas próprios.
+- Comunicação por texto e entrada de voz, além de saída de voz quando o navegador oferece Speech Synthesis.
+- Recepção de eventos do mundo e emissão de iniciativas quando a autonomia está habilitada.
+- Permissões independentes para observar, inspecionar, acompanhar e interagir.
+- Execução de ações somente por um `worldAdapter` injetado e após validação da permissão.
+- Snapshot do corpo e do mundo por interfaces de leitura, sem assumir a propriedade do ator.
+
+O gerenciador registra Max e Alexia como provedores distintos e inicializa cada um de forma independente. Uma falha em qualquer um deles não interrompe a inicialização do outro nem do Runtime.
+
+### Limites desta etapa
+
+O repositório não possui um mecanismo de raciocínio generativo geral já conectado ao Max. O núcleo oferece um fallback local de intenções e memória, e aceita um `reasoningAdapter.generateResponse` para raciocínio mais avançado. O adapter externo ainda não está conectado nesta entrega; portanto, não se deve confundir a interface preparada com raciocínio aberto completo.
+
+Da mesma forma, eventos do mundo podem gerar iniciativas e ações podem ser executadas por um `worldAdapter`, mas a navegação física autônoma de acompanhamento ainda depende da integração de movimento/seguimento com o Runtime e de uma arbitragem segura dos controles. A API de voz existe no núcleo, mas a interface de chat e a coordenação de microfone compartilhado entre Max e Alexia ainda precisam ser integradas/validadas.
+
+### Fluxo atualizado
+
+```mermaid
+flowchart TD
+  A[Runtime / Ship Computer] --> B[Gerenciador Central]
+  B --> C[Max - max-character-core]
+  B --> D[Alexia - alexia-ai]
+  C --> E[IA Max: personalidade, memória e autonomia]
+  E --> F[Adaptadores de mundo e ator]
+  F --> G[Runtime físico do Max]
+  D --> H[Instância original shipComputer.onboardAI]
+  H --> I[Memória, permissões e Ship Computer]
+  I --> J[Runtime físico da Alexia]
+```
