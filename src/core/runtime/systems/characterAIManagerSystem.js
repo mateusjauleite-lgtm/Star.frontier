@@ -39,7 +39,7 @@ export function createCharacterAIManagerRuntimeSystem({
             provider,
             metadata: {
               source: agent.id === 'alexia-ai' ? 'ship-computer' : 'max-character-runtime',
-              ownsMemory: true
+              ownsMemory: agent.id === 'max-character-core'
             }
           });
           if (!registration.accepted) {
