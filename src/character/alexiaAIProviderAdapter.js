@@ -73,6 +73,36 @@ export function createAlexiaAIProviderAdapter({ getExistingAI } = {}) {
     getDatabase() {
       return getAI()?.getDatabase?.() ?? null;
     },
+    setName(name) {
+      return getAI()?.setName?.(name) ?? { accepted: false, reason: 'alexia-ai-unavailable' };
+    },
+    learn(entry) {
+      return getAI()?.learn?.(entry) ?? { accepted: false, reason: 'alexia-ai-unavailable' };
+    },
+    searchKnowledge(query) {
+      return getAI()?.searchKnowledge?.(query) ?? [];
+    },
+    connectPositronicMemoryKernel(kernel) {
+      return getAI()?.connectPositronicMemoryKernel?.(kernel) ?? { accepted: false, reason: 'alexia-ai-unavailable' };
+    },
+    activateMemoryBranch() {
+      return getAI()?.activateMemoryBranch?.() ?? { ok: false, reason: 'alexia-ai-unavailable' };
+    },
+    deactivateMemoryBranch() {
+      return getAI()?.deactivateMemoryBranch?.() ?? { ok: false, reason: 'alexia-ai-unavailable' };
+    },
+    addBranchMemory(entry) {
+      return getAI()?.addBranchMemory?.(entry) ?? { accepted: false, reason: 'alexia-ai-unavailable' };
+    },
+    shareBranchMemory(entry) {
+      return getAI()?.shareBranchMemory?.(entry) ?? { accepted: false, reason: 'alexia-ai-unavailable' };
+    },
+    recallBranchMemory(query, options) {
+      return getAI()?.recallBranchMemory?.(query, options) ?? [];
+    },
+    getMemoryStatus() {
+      return getAI()?.getMemoryStatus?.() ?? { active: false, backend: 'unavailable', branches: [], sharedEntries: 0 };
+    },
     getConversationHistory(limit) {
       return getAI()?.getConversationHistory?.(limit) ?? [];
     },
