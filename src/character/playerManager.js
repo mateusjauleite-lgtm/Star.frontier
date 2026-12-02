@@ -14,7 +14,7 @@ function uniqueIds(values) {
 
 function normalizePermissions(value = {}) {
   return {
-    controlAnyCharacter: value.controlAnyCharacter === true,
+    controlAnyCharacter: value.controlAnyCharacter !== false,
     manageAccount: value.manageAccount === true
   };
 }
@@ -26,7 +26,7 @@ function normalizePlayer(raw, now) {
   const ownedCharacterIds = uniqueIds(raw.ownedCharacterIds);
   const controllableCharacterIds = uniqueIds([
     ...ownedCharacterIds,
-    ...(raw.controllableCharacterIds || [])
+    ...(Array.isArray(raw.controllableCharacterIds) ? raw.controllableCharacterIds : [])
   ]);
   const activeCharacterId = clean(raw.activeCharacterId) || null;
   return {
@@ -54,7 +54,6 @@ function normalizePlayer(raw, now) {
  */
 export function createPlayerManager({
   players = [],
-  activePlayerId = null,
   persist = () => {},
   hasCharacter = () => true,
   now = () => new Date().toISOString()
@@ -172,6 +171,9 @@ export function createPlayerManager({
 
     const id = 'player:' + account;
     const existing = registry.get(id);
+    if (existing && (existing.kind !== 'authenticated' || existing.accountId !== account)) {
+      return { accepted: false, reason: 'player-id-collision' };
+    }
     const player = normalizePlayer({
       ...(existing || {}),
       id,
@@ -233,7 +235,7 @@ export function createPlayerManager({
   function selectCharacter(playerId, characterId) {
     const player = registry.get(clean(playerId));
     const character = clean(characterId);
-    if (!player) return { accepted: false, reason: 'player-not-found' };
+    if (!player || player.status !== 'online') return { accepted: false, reason: 'online-player-not-found' };
     if (!player.controllableCharacterIds.includes(character) || !hasCharacter(character)) {
       return { accepted: false, reason: 'character-control-not-authorized' };
     }
@@ -260,7 +262,8 @@ export function createPlayerManager({
     const player = registry.get(clean(playerId));
     if (!player) return { accepted: false, reason: 'player-not-found' };
     const suppliedSession = clean(sessionId);
-    if (suppliedSession && player.sessionId !== suppliedSession) {
+    if (!suppliedSession) return { accepted: false, reason: 'session-id-required' };
+    if (player.sessionId !== suppliedSession) {
       return { accepted: false, reason: 'session-mismatch' };
     }
     player.status = 'offline';
