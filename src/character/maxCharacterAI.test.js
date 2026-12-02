@@ -54,6 +54,30 @@ test('Max processa texto e fala usando a mesma identidade e histórico', async (
   assert.equal(ai.getConversationHistory()[3].source, 'max');
 });
 
+
+test('Max aprende uma lembrança explicitamente solicitada na conversa', async () => {
+  const ai = createMaxCharacterAI();
+  await ai.initialize();
+  const result = await ai.processMessage('Lembre que a Aurora-7 é nossa nave de exploração.');
+  assert.equal(result.intent, 'memory-save');
+  assert.equal(ai.recall('Aurora-7').length, 1);
+});
+
+test('Max oferece saída de voz pelo adaptador de síntese sem acoplar a IA ao Runtime físico', async () => {
+  const spoken = [];
+  const ai = createMaxCharacterAI({
+    speechSynthesisAdapter: {
+      speakText: (value, options) => { spoken.push({ value, options }); return { ok: true }; },
+      cancel() {}
+    }
+  });
+  await ai.initialize();
+  assert.equal(ai.speak('Olá, tripulação.').ok, true);
+  assert.equal(spoken[0].value, 'Olá, tripulação.');
+  assert.equal(spoken[0].options.lang, 'pt-BR');
+  assert.equal(ai.stopSpeaking().ok, true);
+});
+
 test('mecanismo de raciocínio injetado recebe personalidade, memórias e contexto do mundo', async () => {
   let request;
   const ai = createMaxCharacterAI({
