@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createCharacterAIManager } from '../../../character/characterAIManager.js';
 import { createAlexiaAIProviderAdapter } from '../../../character/alexiaAIProviderAdapter.js';
 import { createCharacterAIManagerRuntimeSystem } from './characterAIManagerSystem.js';
+import { createMaxCharacterAI } from '../../../character/maxCharacterAI.js';
 import { createCharacterActorRuntimeSystem } from './characterActorRuntimeSystem.js';
 
 function makeAI(status = 'online') {
@@ -39,11 +40,52 @@ test('falha da IA da Alexia é isolada e não lança erro de inicialização do 
   const system = createCharacterAIManagerRuntimeSystem({ manager, alexiaProvider: provider });
   const context = { shipComputerAI: ai };
   const result = await system.initialize(context);
-  assert.equal(result.accepted, false);
+  assert.equal(result.accepted, true);
+  assert.equal(result.degraded, true);
+  assert.deepEqual(result.failed, ['alexia-ai']);
   assert.equal(manager.get('alexia-ai').status, 'failed');
   assert.equal(context.characterAIManager, manager);
 });
 
+
+
+test('Max e Alexia são registrados separadamente e permanecem online de forma independente', async () => {
+  const onboardAI = makeAI('offline');
+  const alexiaProvider = createAlexiaAIProviderAdapter({ getExistingAI: () => onboardAI });
+  const maxProvider = createMaxCharacterAI();
+  const manager = createCharacterAIManager();
+  const system = createCharacterAIManagerRuntimeSystem({ manager, maxProvider, alexiaProvider });
+  const context = { shipComputerAI: onboardAI };
+  const result = await system.initialize(context);
+
+  assert.equal(result.accepted, true);
+  assert.equal(result.degraded, true);
+  assert.deepEqual(result.online, ['max-character-core']);
+  assert.deepEqual(result.failed, ['alexia-ai']);
+  assert.equal(manager.get('max-character-core').status, 'online');
+  assert.equal(manager.get('alexia-ai').status, 'failed');
+  assert.notEqual(manager.getProvider('max-character-core'), manager.getProvider('alexia-ai'));
+  assert.equal(context.maxAIProvider, maxProvider);
+});
+
+test('falha do Max não impede a inicialização da Alexia', async () => {
+  const onboardAI = makeAI('online');
+  const alexiaProvider = createAlexiaAIProviderAdapter({ getExistingAI: () => onboardAI });
+  const maxProvider = {
+    initialize: () => ({ ok: false, reason: 'max-reasoning-engine-unavailable' }),
+    shutdown() {},
+    getStatus: () => 'offline',
+    getSnapshot: () => ({ status: 'offline' })
+  };
+  const manager = createCharacterAIManager();
+  const system = createCharacterAIManagerRuntimeSystem({ manager, maxProvider, alexiaProvider });
+  const result = await system.initialize({ shipComputerAI: onboardAI });
+
+  assert.equal(result.accepted, true);
+  assert.deepEqual(result.online, ['alexia-ai']);
+  assert.deepEqual(result.failed, ['max-character-core']);
+  assert.equal(manager.get('alexia-ai').status, 'online');
+});
 
 test('alternar Max e Alexia como personagem controlado não reinicializa a inteligência da Alexia', async () => {
   let initializeCalls = 0;
