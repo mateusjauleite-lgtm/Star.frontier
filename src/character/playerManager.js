@@ -15,7 +15,7 @@ function uniqueIds(values) {
 function normalizePermissions(value = {}) {
   const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   return {
-    controlAnyCharacter: source.controlAnyCharacter !== false,
+    controlAnyCharacter: source.controlAnyCharacter === true,
     manageAccount: source.manageAccount === true
   };
 }
