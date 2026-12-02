@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createAlexiaAIProviderAdapter } from './alexiaAIProviderAdapter.js';
+import { createCharacterAIManager } from './characterAIManager.js';
+
+function makeExistingAI() {
+  const database = {
+    messages: [{ role: 'user', content: 'memória preservada' }],
+    knowledge: [{ topic: 'nave', content: 'Aurora-7' }]
+  };
+  const calls = [];
+  const ai = {
+    snapshot: () => ({ id: 'alexia-onboard-ai', status: 'online', database: { messages: database.messages.length } }),
+    getDatabase: () => database,
+    getConversationHistory: () => database.messages,
+    processMessage: (message, options) => { calls.push(['text', message, options]); return { ok: true, response: 'texto' }; },
+    processUtterance: utterance => { calls.push(['voice', utterance]); return { ok: true, response: 'voz' }; },
+    startVoiceRecognition: options => { calls.push(['voice-start', options]); return { ok: true, started: true }; },
+    stopVoiceRecognition: () => { calls.push(['voice-stop']); return { ok: true, stopped: true }; },
+    executeAuthorized: command => { calls.push(['authorized', command]); return { ok: true }; },
+    runPatrol: () => ({ ok: true }),
+    diagnose: id => ({ ok: true, id }),
+    bindCrewController: controller => { calls.push(['crew', controller]); return { accepted: true }; },
+    subscribe: listener => { calls.push(['subscribe', listener]); return () => {}; }
+  };
+  return { ai, database, calls };
+}
+
+test('adapter registra e reutiliza exatamente a instância existente do Ship Computer', async () => {
+  const { ai } = makeExistingAI();
+  const adapter = createAlexiaAIProviderAdapter({ getExistingAI: () => ai });
+  const manager = createCharacterAIManager();
+  assert.equal(manager.register({ id: 'alexia-ai', name: 'Alexia', role: 'shipboard-ai', provider: adapter }).accepted, true);
+  const result = await manager.initialize('alexia-ai', { shipComputerAI: ai });
+  assert.equal(result.accepted, true);
+  assert.equal(manager.getProvider('alexia-ai'), adapter);
+  assert.equal(adapter.getSnapshot().id, 'alexia-onboard-ai');
+  assert.equal(adapter.getSnapshot().status, 'online');
+});
+
+test('adapter rejeita instância diferente e não constrói uma IA substituta', () => {
+  const { ai } = makeExistingAI();
+  const adapter = createAlexiaAIProviderAdapter({ getExistingAI: () => ai });
+  assert.deepEqual(adapter.initialize({ shipComputerAI: {} }), {
+    ok: false, reason: 'ship-computer-ai-instance-mismatch'
+  });
+});
+
+test('texto, voz, reconhecimento e comandos autorizados são encaminhados ao processador original', async () => {
+  const { ai, calls } = makeExistingAI();
+  const adapter = createAlexiaAIProviderAdapter({ getExistingAI: () => ai });
+  assert.equal(adapter.initialize({ shipComputerAI: ai }).ok, true);
+  assert.equal(adapter.processMessage('status', { source: 'text' }).response, 'texto');
+  assert.equal(adapter.processUtterance('Alexia, status').response, 'voz');
+  assert.equal(adapter.startVoiceRecognition({ language: 'pt-BR' }).started, true);
+  assert.equal(adapter.executeAuthorized({ command: 'repair' }).ok, true);
+  assert.deepEqual(calls.slice(0, 4).map(call => call[0]), ['text', 'voice', 'voice-start', 'authorized']);
+});
+
+test('memória e histórico permanecem no mesmo banco original antes e depois do ciclo do gerenciador', async () => {
+  const { ai, database } = makeExistingAI();
+  const adapter = createAlexiaAIProviderAdapter({ getExistingAI: () => ai });
+  const manager = createCharacterAIManager();
+  manager.register({ id: 'alexia-ai', name: 'Alexia', role: 'shipboard-ai', provider: adapter });
+  await manager.initialize('alexia-ai', { shipComputerAI: ai });
+  assert.equal(adapter.getDatabase(), database);
+  assert.equal(adapter.getConversationHistory()[0].content, 'memória preservada');
+  await manager.shutdown('alexia-ai');
+  assert.equal(adapter.getDatabase(), database);
+  assert.equal(adapter.getConversationHistory().length, 1);
+  assert.equal(adapter.initialize({ shipComputerAI: ai }).ok, true);
+});
+
+test('encerramento do adaptador delega a energia e a voz ao Ship Computer', async () => {
+  const { ai, calls } = makeExistingAI();
+  const adapter = createAlexiaAIProviderAdapter({ getExistingAI: () => ai });
+  const manager = createCharacterAIManager();
+  manager.register({ id: 'alexia-ai', name: 'Alexia', role: 'shipboard-ai', provider: adapter });
+  await manager.initialize('alexia-ai', { shipComputerAI: ai });
+  await manager.shutdown('alexia-ai');
+  assert.equal(calls.some(call => call[0] === 'voice-stop'), false);
+});
