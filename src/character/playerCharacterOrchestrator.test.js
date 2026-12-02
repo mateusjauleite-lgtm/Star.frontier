@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCharacterManager } from './characterManager.js';
 import { createPlayerCharacterOrchestrator } from './playerCharacterOrchestrator.js';
+import { createPlayerManager } from './playerManager.js';
 
 function fixture() {
   const characterManager = createCharacterManager({
@@ -144,4 +145,32 @@ test('clearing the account session removes account context without deleting char
   orchestrator.clearAccount();
   assert.equal(orchestrator.getSnapshot(), null);
   assert.ok(characterManager.get('account-avatar:user-42'));
+});
+
+
+test('vincula a conta a um Player ID separado do avatar e encerra somente a sessão', () => {
+  const { characterManager } = fixture();
+  const playerManager = createPlayerManager({
+    hasCharacter: id => Boolean(characterManager.get(id))
+  });
+  const orchestrator = createPlayerCharacterOrchestrator({ characterManager, playerManager });
+  const result = orchestrator.bindAuthenticatedAccount({
+    userId: 'user-77',
+    sessionId: 'session-77',
+    verified: true,
+    publicProfile: { displayName: 'Piloto' }
+  });
+
+  assert.equal(result.accepted, true);
+  assert.equal(result.snapshot.playerId, 'player:user-77');
+  assert.notEqual(result.snapshot.playerId, result.snapshot.characterId);
+  assert.equal(playerManager.get('player:user-77').accountId, 'user-77');
+  assert.deepEqual(playerManager.get('player:user-77').ownedCharacterIds, ['account-avatar:user-77']);
+  assert.equal(playerManager.getActiveId(), 'player:user-77');
+  assert.equal(playerManager.canControl('player:user-77', 'account-avatar:user-77'), true);
+
+  orchestrator.clearAccount();
+  assert.equal(playerManager.get('player:user-77').status, 'offline');
+  assert.deepEqual(playerManager.get('player:user-77').ownedCharacterIds, ['account-avatar:user-77']);
+  assert.ok(characterManager.get('account-avatar:user-77'));
 });

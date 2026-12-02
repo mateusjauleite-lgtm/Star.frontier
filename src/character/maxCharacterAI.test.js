@@ -91,7 +91,7 @@ test('mecanismo de raciocínio injetado recebe personalidade, memórias e contex
   });
   await ai.initialize();
   ai.remember('A nave está em órbita.');
-  const result = await ai.processMessage('Analise a situação.');
+  const result = await ai.processMessage('Analise a situação da nave em órbita.');
   assert.equal(result.response, 'Análise concluída.');
   assert.equal(request.identity.id, 'max-character');
   assert.equal(request.memories.length, 1);

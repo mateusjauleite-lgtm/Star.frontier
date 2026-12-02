@@ -4,6 +4,8 @@
 export const state = {
   user: '',
   email: '',
+  activePlayerId: 'player-local',
+  playerProfiles: [],
   country: 'Brasil',
   credits: 1000,
   ore: 0,

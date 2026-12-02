@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { state } from '../core/state.js';
-import { getCharacterManager } from './characterManagerService.js';
+import { getCharacterManager, getPlayerManager } from './characterManagerService.js';
 
 test('migra o personagem principal para Max sem perder aparência, sessão ou Alexia', () => {
   state.character = 'Explorador antigo';
@@ -36,4 +36,14 @@ test('migra o personagem principal para Max sem perder aparência, sessão ou Al
   assert.equal(alexia.data.identity, 'alexia-ai');
   assert.equal(manager.getActiveId(), 'player-primary');
   assert.equal(state.character, 'Max');
+
+  const players = getPlayerManager();
+  assert.equal(players.getActiveId(), 'player-local');
+  assert.equal(players.canControl('player-local', 'player-primary'), true);
+  assert.deepEqual(players.get('player-local').ownedCharacterIds, []);
+  assert.notEqual(players.get('player-local').id, manager.getActiveId());
+
+  assert.equal(manager.select('alexia-crew').accepted, true);
+  assert.equal(players.get('player-local').activeCharacterId, 'alexia-crew');
+  assert.equal(players.canControl('player-local', 'alexia-crew'), true);
 });
