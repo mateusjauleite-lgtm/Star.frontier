@@ -13,10 +13,12 @@ const finiteOrNull = value => Number.isFinite(value) ? value : null;
 function readSceneCounts(scene) {
   const counts = { objects: 0, meshes: 0 };
   if (typeof scene?.traverse !== 'function') return counts;
-  scene.traverse(object => {
-    counts.objects += 1;
-    if (object?.isMesh || object?.isLine || object?.isPoints) counts.meshes += 1;
-  });
+  try {
+    scene.traverse(object => {
+      counts.objects += 1;
+      if (object?.isMesh || object?.isLine || object?.isPoints) counts.meshes += 1;
+    });
+  } catch { return { objects: null, meshes: null }; }
   return counts;
 }
 
@@ -42,7 +44,11 @@ export function createRuntimeMemoryManager({
   getQualityProfile = () => 'Padrão',
   getPerformanceMemory = () => globalThis.performance?.memory ?? null
 } = {}) {
-  let profile = normalizeGraphicsQuality(getQualityProfile());
+  const readQualityProfile = () => {
+    try { return normalizeGraphicsQuality(getQualityProfile?.()); }
+    catch { return 'Padrão'; }
+  };
+  let profile = readQualityProfile();
   let adaptiveLevel = 0;
   let averageFrameMs = null;
   let slowFrames = 0;
@@ -64,20 +70,24 @@ export function createRuntimeMemoryManager({
 
   const applyBudget = () => {
     if (disposed) return false;
-    const earth = getEarthSystem?.();
-    if (typeof earth?.setTerrainMemoryBudget !== 'function') return false;
-    const budget = currentBudget();
-    const key = `${profile}:${adaptiveLevel}:${budget.maxTiles}:${budget.maxCachedTiles}`;
-    if (key === lastAppliedKey) return true;
-    const result = earth.setTerrainMemoryBudget(budget);
-    if (!result) return false;
-    lastAppliedKey = key;
-    return true;
+    try {
+      const earth = getEarthSystem?.();
+      if (typeof earth?.setTerrainMemoryBudget !== 'function') return false;
+      const budget = currentBudget();
+      const key = `${profile}:${adaptiveLevel}:${budget.maxTiles}:${budget.maxCachedTiles}`;
+      if (key === lastAppliedKey) return true;
+      const result = earth.setTerrainMemoryBudget(budget);
+      if (!result) return false;
+      lastAppliedKey = key;
+      return true;
+    } catch { return false; }
   };
 
   const readSnapshot = () => {
-    const renderer = getRenderer?.();
-    const scene = getScene?.();
+    let renderer = null;
+    let scene = null;
+    try { renderer = getRenderer?.(); } catch { /* Diagnostics are non-fatal. */ }
+    try { scene = getScene?.(); } catch { /* Diagnostics are non-fatal. */ }
     let earthStatus = null;
     try { earthStatus = getEarthSystem?.()?.getStatus?.() ?? null; } catch { earthStatus = null; }
     const rendererMemory = renderer?.info?.memory ?? {};
@@ -122,7 +132,7 @@ export function createRuntimeMemoryManager({
     getSnapshot: readSnapshot,
     update(deltaSeconds) {
       if (disposed || !Number.isFinite(deltaSeconds) || deltaSeconds <= 0) return false;
-      const nextProfile = normalizeGraphicsQuality(getQualityProfile?.());
+      const nextProfile = readQualityProfile();
       if (nextProfile !== profile) {
         profile = nextProfile; adaptiveLevel = 0; slowFrames = 0; stableFrames = 0;
         lastAppliedKey = null; applyBudget();

@@ -66,3 +66,19 @@ test('publica alterações no roster para manter o registro de entidades sincron
   assert.equal(changes[1].profiles.find(profile => profile.id === 'created-profile').name, 'Explorador atualizado');
   assert.equal(changes[2].profiles.some(profile => profile.id === 'created-profile'), false);
 });
+
+
+test('keeps the previous active character when runtime activation rejects a switch', () => {
+  const manager = createCharacterManager({
+    profiles: [
+      { id: 'player-primary', name: 'Max' },
+      { id: 'alexia-crew', name: 'Alexia', kind: 'companion' }
+    ],
+    activeCharacterId: 'player-primary',
+    onActiveCharacterChange: () => false
+  });
+  const result = manager.select('alexia-crew');
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'activation-failed');
+  assert.equal(manager.getActiveId(), 'player-primary');
+});

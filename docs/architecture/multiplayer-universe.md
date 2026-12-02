@@ -22,11 +22,12 @@ Um jogador pode:
 
 ### 2.1 Identidade e personagem
 
-1. O jogador entra ou cria uma identidade de conta.
-2. Cria/seleciona um personagem persistente.
-3. O personagem recebe um identificador estável e dados de progressão.
-4. O jogador seleciona o servidor/universo de destino.
-5. Opcionalmente, informa um código de equipe ou aceita um convite.
+1. O jogador cria uma conta ou autentica uma conta existente.
+2. Após a sessão ser validada, o sistema provisiona automaticamente um único avatar persistente para essa conta.
+3. O avatar recebe um identificador estável vinculado ao userId e mantém seus próprios dados de progressão.
+4. Max e Alexia permanecem personagens nativos da tripulação, independentes do avatar da conta.
+5. O jogador seleciona o servidor/universo de destino.
+6. Opcionalmente, informa um código de equipe ou aceita um convite.
 
 A identidade da conta, o personagem e a sessão de jogo são conceitos distintos. A perda de conexão não deve criar outro personagem nem apagar progresso persistido.
 
@@ -69,7 +70,8 @@ A arquitetura multiplayer deve integrar-se ao Runtime existente, sem criar uma s
 
 ## 4. Personagens, naves e propriedade
 
-- Um personagem pertence a uma identidade de jogador.
+- O avatar principal é provisionado automaticamente e pertence a uma identidade de jogador; não existe criação manual de personagem no fluxo de entrada.
+- Personagens nativos da tripulação têm identidade própria e não são propriedade nem extensão do avatar do usuário.
 - Um jogador pode ter uma nave própria ou autorização para comandar uma nave compartilhada.
 - Cada nave possui identificador persistente, estado, tripulação atual e permissões.
 - O proprietário/comandante pode delegar funções sem transferir automaticamente a propriedade.
@@ -84,7 +86,7 @@ O sistema de equipe é independente da tripulação de uma nave.
 ### 5.1 Código de equipe
 
 - Criar equipe gera um código de convite único, não sequencial e difícil de adivinhar.
-- Um jogador pode inserir o código na criação/seleção de personagem ou posteriormente no painel social.
+- Um jogador pode inserir o código após autenticar a conta, no fluxo de entrada do universo ou posteriormente no painel social.
 - Códigos podem expirar, ser revogados ou regenerados por quem tiver permissão.
 - Entrada pode exigir aprovação do líder ou de um membro autorizado.
 - A equipe mantém membros, liderança, convites e configurações.

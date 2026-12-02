@@ -6,6 +6,9 @@ import { createGameplayControlModeController } from './ui/gameplayControlModes.j
 import { registerGameplayActions } from './systems/gameplayActions.js';
 import { createMiningRuntimeSystem } from './systems/miningSystem.js';
 import { loadRuntimeKernel } from './core/runtime/RuntimeKernel.js';
+import { createBootManager } from './core/boot/bootManager.js';
+import { createDeviceManager } from './core/device/deviceManager.js';
+import { createDisplayMetricsAdapter } from './core/device/displayMetricsAdapter.js';
 import { createRuntimeBridge } from './core/runtime/RuntimeBridge.js';
 import { createRuntimeVisibilityHandler } from './core/runtime/RuntimeVisibility.js';
 import { registerGameRuntimeSystems } from './core/runtime/systems/registerGameRuntimeSystems.js';
@@ -21,6 +24,7 @@ import { createCharacterCore } from './character/characterCore.js';
 import { getCharacterManager } from './character/characterManagerService.js';
 import { createCharacterSystem } from './character/index.js';
 import { createCharacterHUD } from './character/characterHUD.js';
+import { createCharacterSwitchControl } from './ui/characterSwitchControl.js';
 import { createCharacterInteractionMenu } from './character/characterInteractionMenu.js';
 import { createCharacterInteractionManager } from './character/characterInteractionManager.js';
 import { createPositronicInteractionProximity } from './character/positronic/positronicInteractionProximity.js';
@@ -29,6 +33,7 @@ import { createCharacterAudio } from './character/characterAudio.js';
 import { createShipAudio } from './ships/shipAudio.js';
 import { audioManager } from './systems/audioManager.js';
 import { createCharacterEquipmentProfileManager } from './inventory/characterEquipmentProfiles.js';
+import { createCharacterEquipmentSystem } from './inventory/characterEquipment.js';
 const DILITHIUM_ORE_ITEM_ID = 'ore.dilithium.raw';
 import { isPilotConsoleInRange, attachCharacterToPilotConsole, returnCharacterToDeck, PILOT_CONSOLE_LOCAL_POSITION } from './ships/bridge/commandBridge.js';
 import { saveState as save, loadState as load } from './core/storage.js';
@@ -75,6 +80,8 @@ const warpCorePowerSystem = createWarpCorePowerSystem({ state, persist: save });
 registerTextInteractionGuard();
 
 const $ = id => document.getElementById(id);
+const displayMetricsAdapter = createDisplayMetricsAdapter({ windowRef: window });
+const deviceManager = createDeviceManager({ getRenderer: () => renderer });
 const navigationSensorMap = createNavigationSensorMap({ roots: document.querySelectorAll('[data-navigation-sensor-map]') });
 
 // Os layouts do HUD são dados JSON simples; mantenha compatibilidade com WebViews sem structuredClone.
@@ -256,6 +263,7 @@ let refineryHologram = null;
 let characterAnimator = null;
 let characterWeaponController = null;
 let characterPhysics = null;
+let playerCharacterActor = null;
 let playerCharacterModel = null;
 let playerCharacterAnimator = null;
 let playerCharacterWeaponController = null;
@@ -730,6 +738,15 @@ function applyTextureAnisotropy(root, activeRenderer, profile) {
   });
 }
 
+function applyDisplayMetrics(profile = getGraphicsQualityProfile(state.settings?.quality)) {
+  const viewport = displayMetricsAdapter.getSnapshot();
+  if (renderer && viewport.available) {
+    renderer.setPixelRatio(displayMetricsAdapter.getRenderPixelRatio(profile));
+    renderer.setSize(viewport.width, viewport.height);
+  }
+  return viewport;
+}
+
 function applyGraphicsSettings() {
   state.settings ||= {};
   state.settings.quality = normalizeGraphicsQuality(state.settings.quality);
@@ -738,8 +755,7 @@ function applyGraphicsSettings() {
   state.settings.simulationTimeScale = Number.isFinite(timeScale) && timeScale >= 0 ? timeScale : 1;
   solarSystemDynamics?.setTimeScale?.(state.settings.simulationTimeScale);
   if (renderer) {
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, profile.pixelRatioCap));
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    applyDisplayMetrics(profile);
     applyTextureAnisotropy(scene, renderer, profile);
   }
   save();
@@ -1043,33 +1059,64 @@ function loadingStep(percent, message) {
 /* INICIALIZAÇÃO DO APLICATIVO: carregamento -> JOGAR -> LOGIN -> MENU */
 async function bootApplication() {
   const loadingScreen = $('loading-screen');
+  const progressFill = $('loading-progress-fill');
+  const progressValue = $('loading-progress-value');
+  const statusLabel = $('loading-status');
 
-  // Reaproveita a mesma tela visual usada ao iniciar a missão após DECOLAR.
-  // Nesta etapa, o aplicativo prepara a interface e o menu; a cena 3D continua
-  // sendo inicializada no fluxo de DECOLAR, como já acontece atualmente.
+  // A tela de boot é exibida antes de iniciar qualquer preparação.
+  // O progresso abaixo vem apenas de etapas reais, sem percentuais ou atrasos artificiais.
   show('game-screen');
   loadingScreen?.classList.remove('hidden');
 
-  // Primeiro confirma que a interface de carregamento já está visível.
-  // Só depois conecta os controles de personagem e de pilotagem.
-  await loadingStep(8, 'Inicializando Star.frontier...');
-  initializeGameplayControlModes();
-  await new Promise(resolve => setTimeout(resolve, 180));
+  const stageMessages = {
+    'interface-visible': 'Preparando a interface inicial...',
+    'device-capabilities': 'Analisando os recursos disponíveis do aparelho...',
+    'input-modes': 'Inicializando os modos de controle...'
+  };
+  const bootManager = createBootManager({
+    onChange(snapshot) {
+      if (progressFill) progressFill.style.width = snapshot.progress + '%';
+      if (progressValue) progressValue.textContent = snapshot.progress + '%';
+      if (statusLabel) {
+        statusLabel.textContent = snapshot.status === 'failed'
+          ? 'Falha na inicialização: ' + (snapshot.error?.message || 'erro desconhecido')
+          : stageMessages[snapshot.currentStage] || (snapshot.status === 'ready'
+            ? 'Inicialização concluída.'
+            : 'Preparando Star Frontier...');
+      }
+    }
+  });
 
-  const stages = [
-    [28, 'Carregando os sistemas do jogo...'],
-    [54, 'Preparando a interface do piloto...'],
-    [78, 'Carregando o menu principal...'],
-    [100, 'Inicialização concluída.']
-  ];
+  bootManager
+    .registerStage('interface-visible', {
+      weight: 1,
+      run: () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    })
+    .registerStage('device-capabilities', {
+      weight: 2,
+      required: false,
+      run: async () => {
+        const snapshot = await deviceManager.getSnapshot();
+        globalThis.__starFrontierDeviceSnapshot = snapshot;
+        displayMetricsAdapter.getSnapshot();
+        return snapshot;
+      }
+    })
+    .registerStage('input-modes', {
+      weight: 1,
+      required: false,
+      run: () => initializeGameplayControlModes()
+    });
 
-  for (const [percent, message] of stages) {
-    await loadingStep(percent, message);
-    await new Promise(resolve => setTimeout(resolve, 180));
+  try {
+    await bootManager.run();
+    loadingScreen?.classList.add('hidden');
+    show('startup-screen');
+  } catch (error) {
+    console.error('Falha durante a inicialização do Star Frontier:', error);
+    if (statusLabel) statusLabel.textContent = 'Não foi possível concluir a inicialização. Reinicie o aplicativo.';
+    throw error;
   }
-
-  loadingScreen?.classList.add('hidden');
-  show('startup-screen');
 }
 
 async function startGame() {
@@ -1123,29 +1170,26 @@ async function startGame() {
         getEarthSystem: () => earthSystem,
         getQualityProfile: () => state.settings?.quality
       });
+      const characterManager = getCharacterManager();
+      createCharacterSwitchControl({
+        manager: characterManager,
+        root: $('game-screen'),
+        onUnavailable: message => toast(message)
+      });
       registerGameRuntimeSystems(runtimeBridge, {
         cameraRuntime: cameraRuntimeSystem,
         memoryManager: memoryManagerSystem,
         audioManager,
         getAlexiaCharacter: () => alexiaCharacter,
-        characterManager: getCharacterManager(),
+        characterManager,
         onCharacterProfileChange: profile => {
           state.character = profile?.name || state.character;
           globalThis.__starFrontierActiveCharacterProfile = profile || null;
         },
         characterActors: {
-          manager: getCharacterManager(),
+          manager: characterManager,
           resolveActor: profile => {
-            if (profile.id === 'player-primary' && playerCharacterModel) {
-              return {
-                group: playerCharacterModel.group,
-                model: playerCharacterModel,
-                core: playerCharacterCore,
-                animator: playerCharacterAnimator,
-                weapon: playerCharacterWeaponController,
-                physics: playerCharacterPhysics
-              };
-            }
+            if (profile.id === 'player-primary') return playerCharacterActor || null;
             if (profile.id === 'alexia-crew') return alexiaCharacter;
             let actor = runtimeCharacterActors.get(profile.id);
             if (!actor && profile.id !== 'player-primary' && profile.id !== 'alexia-crew') {
@@ -1219,6 +1263,7 @@ async function startGame() {
             if (actor !== alexiaCharacter && actor.group) actor.group.visible = false;
           },
           onDispose: () => {
+            playerCharacterActor?.dispose?.();
             for (const actor of runtimeCharacterActors.values()) actor?.dispose?.();
             runtimeCharacterActors.clear();
           },
@@ -1656,6 +1701,7 @@ async function init3D() {
     nearbyElevator,
     activeDeckIndex,
     characterModel,
+    playerCharacterActor,
     terrestrialTransportBase,
     alexiaCharacter,
     characterAnimator,
@@ -1845,9 +1891,10 @@ async function init3D() {
 function resize3D() {
   if (!camera || !renderer) return;
 
-  camera.aspect = innerWidth / innerHeight;
+  const viewport = applyDisplayMetrics();
+  if (!viewport.available) return;
+  camera.aspect = viewport.width / viewport.height;
   camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
   scheduleHudLayouts();
 }
 

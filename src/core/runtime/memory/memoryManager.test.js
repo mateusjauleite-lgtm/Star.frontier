@@ -66,3 +66,18 @@ test('reports JavaScript heap only when WebView exposes it', () => {
   const { manager } = harness({ heap: { usedJSHeapSize: 12000000, totalJSHeapSize: 15000000, jsHeapSizeLimit: 100000000 } });
   assert.equal(manager.service.getSnapshot().jsHeap.usedBytes, 12000000);
 });
+
+
+test('diagnostic and terrain-budget failures never interrupt the Runtime update', () => {
+  const manager = createRuntimeMemoryManager({
+    getRenderer: () => { throw new Error('renderer unavailable'); },
+    getScene: () => { throw new Error('scene unavailable'); },
+    getEarthSystem: () => ({ setTerrainMemoryBudget() { throw new Error('terrain busy'); } }),
+    getQualityProfile: () => { throw new Error('settings unavailable'); },
+    getPerformanceMemory: () => { throw new Error('heap unavailable'); }
+  });
+  assert.doesNotThrow(() => manager.initialize({}));
+  assert.doesNotThrow(() => manager.update(0.016));
+  assert.equal(manager.service.getSnapshot().profile, 'Padrão');
+  assert.equal(manager.service.getSnapshot().resources.objects, 0);
+});

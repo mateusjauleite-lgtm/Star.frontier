@@ -8,7 +8,11 @@ function createDocumentMock() {
     listeners,
     addEventListener(name, callback) { listeners.set(name, callback); },
     removeEventListener(name) { listeners.delete(name); },
-    dispatch(name, detail) { listeners.get(name)?.({ detail }); }
+    dispatch(name, detail) {
+      let prevented = false;
+      listeners.get(name)?.({ detail, preventDefault() { prevented = true; } });
+      return !prevented;
+    }
   };
 }
 
@@ -142,5 +146,24 @@ test('preserva referencial e posição próprios ao alternar entre jogador na Te
   assert.deepEqual(actors[first.id].position, { x: 120, y: 4, z: -90 });
   assert.equal(actors[second.id].frame, 'ship');
   assert.deepEqual(manager.get(second.id).data.session.position, { x: 2, y: 8, z: -18 });
+  system.dispose();
+});
+
+
+test('cancels the selection event when the requested actor cannot be activated', () => {
+  const first = { id: 'player-primary', name: 'Max', data: {} };
+  const second = { id: 'alexia-crew', name: 'Alexia', data: {} };
+  const documentRef = createDocumentMock();
+  const manager = createManager([first, second], first.id);
+  const actor = { id: 'max' };
+  const system = createCharacterActorRuntimeSystem({
+    manager,
+    documentRef,
+    resolveActor: profile => profile.id === first.id ? actor : null
+  });
+  system.initialize();
+  const accepted = documentRef.dispatch('starfrontier:character-selected', { profile: second });
+  assert.equal(accepted, false);
+  assert.equal(system.getActiveActor(), actor);
   system.dispose();
 });

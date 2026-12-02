@@ -16,11 +16,7 @@ import { createExternalElevator } from '../ships/externalElevator.js';
 import { createExplorationShip } from '../ships/exploration.js';
 import { createProceduralShip } from '../ships/procedural/shipGenerator.js';
 import { createShipRuntimeLocator } from '../ships/runtime/shipRuntimeLocator.js';
-import { createCharacterModel } from '../character/characterModel.js';
 import { createCharacterSystem } from '../character/index.js';
-import { createCharacterAnimator } from '../character/characterAnimator.js';
-import { createCharacterWeaponController } from '../character/characterWeaponController.js';
-import { createCharacterPhysics } from '../character/characterPhysics.js';
 import { loadGravityKernel } from '../physics/gravityKernel.js';
 import { loadPositronicKernel } from '../character/positronic/positronicKernel.js';
 import { createPlanetaryGravitySystem } from '../physics/planetaryGravitySystem.js';
@@ -332,15 +328,24 @@ export async function createGameWorld({
   const activeDeckIndex = 0;
   const nearbyElevator = false;
 
-  const characterModel = createCharacterModel({ clothingColor: 0x526879 });
   characterEquipment.initialize();
+  // Max usa a mesma fachada de ator e ciclo de vida da Alexia, mas recebe
+  // o núcleo lógico do jogador já criado pelo app para preservar integrações existentes.
+  const playerCharacterActor = createCharacterSystem({
+    model: { clothingColor: 0x526879 },
+    core: characterCore,
+    physics: { gravityKernel },
+    initialHeight: 8.91,
+    audio: false
+  });
+  playerCharacterActor.initialize();
+  const characterModel = playerCharacterActor.model;
+  const characterAnimator = playerCharacterActor.animator;
+  const characterWeaponController = playerCharacterActor.weapon;
+  const characterPhysics = playerCharacterActor.physics;
   characterModel.group.position.set(0, 8.91, -18);
   characterModel.group.rotation.y = characterYaw;
   shipVisual.add(characterModel.group);
-  const characterAnimator = createCharacterAnimator(characterModel);
-  const characterWeaponController = createCharacterWeaponController(characterModel);
-  const characterPhysics = createCharacterPhysics({ gravityKernel });
-  characterPhysics.reset(characterModel.group.position.y);
   characterCore.setGrounded(true);
   characterAnimator.play('idle');
 
@@ -411,6 +416,7 @@ export async function createGameWorld({
     nearbyElevator,
     activeDeckIndex,
     characterModel,
+    playerCharacterActor,
     characterProfile,
     alexiaCharacter,
     characterAnimator,
