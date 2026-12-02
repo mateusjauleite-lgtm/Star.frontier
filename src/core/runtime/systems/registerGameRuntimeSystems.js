@@ -58,7 +58,8 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
     onAlexiaCrewReady = () => {},
     cameraRuntime = null,
     memoryManager = null,
-    characterAIManager: suppliedCharacterAIManager = null
+    characterAIManager: suppliedCharacterAIManager = null,
+    maxAIProvider = null
   } = dependencies;
   const warpCore = suppliedWarpCore || createWarpCorePowerSystem({ state, persist: saveState });
   const deflector = suppliedDeflector || createDeflectorRuntimeSystem({
@@ -82,13 +83,14 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
     ? { ...shipComputer, onboardAI: shipComputer.onboardAI || null, registerSystems: () => shipComputer.registerSystems(deflector) }
     : shipComputer;
   runtime.registerSystem('ship-computer', createShipComputerRuntimeSystem(shipComputerRuntime));
-  if (shipComputerRuntime?.onboardAI) {
+  if (shipComputerRuntime?.onboardAI || maxAIProvider) {
     const characterAIManager = suppliedCharacterAIManager || createCharacterAIManager();
-    const alexiaAIProvider = createAlexiaAIProviderAdapter({
-      getExistingAI: () => shipComputer?.onboardAI || null
-    });
+    const alexiaAIProvider = shipComputerRuntime?.onboardAI
+      ? createAlexiaAIProviderAdapter({ getExistingAI: () => shipComputer?.onboardAI || null })
+      : null;
     runtime.registerSystem('character-ai-manager', createCharacterAIManagerRuntimeSystem({
       manager: characterAIManager,
+      maxProvider: maxAIProvider,
       alexiaProvider: alexiaAIProvider
     }));
   }
