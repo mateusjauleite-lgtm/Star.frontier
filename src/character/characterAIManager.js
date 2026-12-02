@@ -60,14 +60,22 @@ export function createCharacterAIManager({ onStatusChange = () => {} } = {}) {
   }
 
   function describe(record) {
+    const snapshot = readProviderSnapshot(record);
+    let providerStatus = snapshot?.status || null;
+    if (!providerStatus && typeof record.provider.getStatus === 'function') {
+      try { providerStatus = record.provider.getStatus(); } catch { providerStatus = 'unknown'; }
+    }
     return {
       id: record.id,
       name: record.name,
       role: record.role,
-      status: record.status,
+      status: record.status === 'online' && providerStatus && providerStatus !== 'online'
+        ? providerStatus
+        : record.status,
+      providerStatus,
       metadata: clone(record.metadata),
       lastError: record.lastError,
-      snapshot: readProviderSnapshot(record)
+      snapshot
     };
   }
 
@@ -206,7 +214,11 @@ export function createCharacterAIManager({ onStatusChange = () => {} } = {}) {
   async function processMessage(id, message, context = {}) {
     const record = getRecord(id);
     if (!record) return { accepted: false, reason: 'agent-not-found' };
-    if (record.status !== 'online') return { accepted: false, reason: 'agent-offline' };
+    let providerStatus = null;
+    try { providerStatus = record.provider.getStatus?.() || readProviderSnapshot(record)?.status || null; } catch { providerStatus = 'unknown'; }
+    if (record.status !== 'online' || (providerStatus && providerStatus !== 'online')) {
+      return { accepted: false, reason: 'agent-offline' };
+    }
     if (typeof record.provider.processMessage !== 'function') {
       return { accepted: false, reason: 'messaging-not-supported' };
     }
