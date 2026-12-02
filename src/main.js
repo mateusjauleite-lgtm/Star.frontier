@@ -1046,12 +1046,22 @@ function registerComputerSubsystems(deflectorRuntime = null) {
 function loadingStep(percent, message) {
   const fill = $('loading-progress-fill');
   const value = $('loading-progress-value');
+  const track = $('loading-progress');
   const status = $('loading-status');
+  const stage = $('loading-stage-name');
+  const counter = $('loading-stage-counter');
+  const progress = Number.isFinite(Number(percent))
+    ? Math.max(0, Math.min(100, Math.round(Number(percent))))
+    : 0;
 
-  if (fill) fill.style.width = percent + '%';
-  if (value) value.textContent = percent + '%';
+  if (fill) fill.style.width = progress + '%';
+  if (value) value.textContent = progress + '%';
+  if (track) track.setAttribute('aria-valuenow', String(progress));
   if (status) status.textContent = message;
+  if (stage) stage.textContent = 'Preparação da gameplay';
+  if (counter) counter.textContent = 'RUNTIME';
 
+  // Cada marco é publicado após a conclusão de uma fase real.
   return new Promise(resolve => {
     requestAnimationFrame(() => requestAnimationFrame(resolve));
   });
@@ -1124,6 +1134,7 @@ async function startGame() {
   // podem entrar em fullscreen em vários navegadores/WebViews.
   show('game-screen');
   loadingScreen?.classList.remove('hidden');
+  startupExperience.start();
 
   try {
     // Garante que a tela seja pintada antes das tarefas síncronas de preparação.
@@ -1530,12 +1541,14 @@ async function startGame() {
       throw new Error('O Runtime não conseguiu iniciar o relógio de frames.');
     }
     await loadingStep(100, 'Todos os sistemas prontos. Boa viagem, piloto.');
+    startupExperience.stop();
     loadingScreen?.classList.add('hidden');
     active = true;
 
     updateWallet();
     toast('Setor Orion: aproxime-se dos asteroides para minerar.');
   } catch (error) {
+    startupExperience.stop();
     console.error(`Falha ao iniciar Star Frontier na etapa: ${startupStage}`, error);
 
     active = false;
