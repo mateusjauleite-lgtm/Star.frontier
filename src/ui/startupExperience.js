@@ -41,6 +41,15 @@ export function getStartupProgressPresentation(snapshot = {}) {
   };
 }
 
+export function getStartupSlideCopy(slide = {}) {
+  return {
+    eyebrow: slide.eyebrow || 'TRANSMISSÃO DE BORDO',
+    titlePrimary: slide.titlePrimary || 'Uma galáxia',
+    titleAccent: slide.titleAccent || 'à sua espera.',
+    description: slide.description || 'Explore novos destinos no universo Star Frontier.'
+  };
+}
+
 export function createStartupExperience({
   documentRef,
   slideIntervalMs = 7200,
@@ -77,11 +86,11 @@ export function createStartupExperience({
       slide.setAttribute('aria-hidden', String(!active));
     });
 
-    const active = slides[activeSlide];
-    if (slideEyebrow) slideEyebrow.textContent = active?.dataset.eyebrow || 'TRANSMISSÃO DE BORDO';
-    if (slideTitlePrimary) slideTitlePrimary.textContent = active?.dataset.titlePrimary || 'Uma galáxia';
-    if (slideTitleAccent) slideTitleAccent.textContent = active?.dataset.titleAccent || 'à sua espera.';
-    if (slideDescription) slideDescription.textContent = active?.dataset.description || 'Explore novos destinos no universo Star Frontier.';
+    const copy = getStartupSlideCopy(slides[activeSlide]?.dataset);
+    if (slideEyebrow) slideEyebrow.textContent = copy.eyebrow;
+    if (slideTitlePrimary) slideTitlePrimary.textContent = copy.titlePrimary;
+    if (slideTitleAccent) slideTitleAccent.textContent = copy.titleAccent;
+    if (slideDescription) slideDescription.textContent = copy.description;
 
     indicators.forEach((indicator, indicatorIndex) => {
       const active = indicatorIndex === activeSlide;
