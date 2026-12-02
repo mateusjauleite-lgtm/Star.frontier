@@ -96,7 +96,7 @@ function ensurePlayerManager(characterManager) {
   const guest = sharedPlayerManager.openGuestSession({
     id: 'player-local',
     displayName: 'Explorador local',
-    sessionId: 'local-device-session'
+    sessionId: 'local-session-' + Date.now().toString(36)
   });
   if (guest.accepted && !sharedPlayerManager.canControl('player-local', MAX_PROFILE_ID)) {
     sharedPlayerManager.attachCharacter('player-local', MAX_PROFILE_ID, { ownership: 'control' });
