@@ -59,6 +59,10 @@ export function createStartupExperience({
   const statusLabel = documentRef.getElementById('loading-status');
   const stageLabel = documentRef.getElementById('loading-stage-name');
   const stageCounter = documentRef.getElementById('loading-stage-counter');
+  const slideEyebrow = documentRef.getElementById('loading-slide-eyebrow');
+  const slideTitlePrimary = documentRef.getElementById('loading-slide-title-primary');
+  const slideTitleAccent = documentRef.getElementById('loading-slide-title-accent');
+  const slideDescription = documentRef.getElementById('loading-slide-description');
 
   let activeSlide = 0;
   let slideTimer = null;
@@ -72,6 +76,12 @@ export function createStartupExperience({
       slide.classList.toggle('is-active', active);
       slide.setAttribute('aria-hidden', String(!active));
     });
+
+    const active = slides[activeSlide];
+    if (slideEyebrow) slideEyebrow.textContent = active?.dataset.eyebrow || 'TRANSMISSÃO DE BORDO';
+    if (slideTitlePrimary) slideTitlePrimary.textContent = active?.dataset.titlePrimary || 'Uma galáxia';
+    if (slideTitleAccent) slideTitleAccent.textContent = active?.dataset.titleAccent || 'à sua espera.';
+    if (slideDescription) slideDescription.textContent = active?.dataset.description || 'Explore novos destinos no universo Star Frontier.';
 
     indicators.forEach((indicator, indicatorIndex) => {
       const active = indicatorIndex === activeSlide;
