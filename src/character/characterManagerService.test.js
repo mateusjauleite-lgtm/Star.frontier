@@ -42,4 +42,8 @@ test('migra o personagem principal para Max sem perder aparência, sessão ou Al
   assert.equal(players.canControl('player-local', 'player-primary'), true);
   assert.deepEqual(players.get('player-local').ownedCharacterIds, []);
   assert.notEqual(players.get('player-local').id, manager.getActiveId());
+
+  assert.equal(manager.select('alexia-crew').accepted, true);
+  assert.equal(players.get('player-local').activeCharacterId, 'alexia-crew');
+  assert.equal(players.canControl('player-local', 'alexia-crew'), true);
 });
