@@ -18,6 +18,10 @@ function makeExistingAI() {
     startVoiceRecognition: options => { calls.push(['voice-start', options]); return { ok: true, started: true }; },
     stopVoiceRecognition: () => { calls.push(['voice-stop']); return { ok: true, stopped: true }; },
     executeAuthorized: command => { calls.push(['authorized', command]); return { ok: true }; },
+    learn: entry => { calls.push(['learn', entry]); return { accepted: true }; },
+    searchKnowledge: query => { calls.push(['knowledge', query]); return [{ topic: 'nave' }]; },
+    addBranchMemory: entry => { calls.push(['memory-add', entry]); return { accepted: true }; },
+    recallBranchMemory: query => { calls.push(['memory-recall', query]); return [{ content: 'lembrança' }]; },
     runPatrol: () => ({ ok: true }),
     diagnose: id => ({ ok: true, id }),
     bindCrewController: controller => { calls.push(['crew', controller]); return { accepted: true }; },
@@ -54,7 +58,11 @@ test('texto, voz, reconhecimento e comandos autorizados são encaminhados ao pro
   assert.equal(adapter.processUtterance('Alexia, status').response, 'voz');
   assert.equal(adapter.startVoiceRecognition({ language: 'pt-BR' }).started, true);
   assert.equal(adapter.executeAuthorized({ command: 'repair' }).ok, true);
-  assert.deepEqual(calls.slice(0, 4).map(call => call[0]), ['text', 'voice', 'voice-start', 'authorized']);
+  assert.equal(adapter.learn({ topic: 'energia', content: 'barramento' }).accepted, true);
+  assert.equal(adapter.searchKnowledge('energia')[0].topic, 'nave');
+  assert.equal(adapter.addBranchMemory({ branch: 'reasoning', content: 'teste' }).accepted, true);
+  assert.equal(adapter.recallBranchMemory('teste')[0].content, 'lembrança');
+  assert.deepEqual(calls.slice(0, 8).map(call => call[0]), ['text', 'voice', 'voice-start', 'authorized', 'learn', 'knowledge', 'memory-add', 'memory-recall']);
 });
 
 test('memória e histórico permanecem no mesmo banco original antes e depois do ciclo do gerenciador', async () => {
