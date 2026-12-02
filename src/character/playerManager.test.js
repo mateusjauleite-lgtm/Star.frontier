@@ -52,6 +52,7 @@ test('exige sessão autenticada verificada e não armazena credenciais', () => {
   assert.equal(result.accepted, true);
   assert.equal(result.player.id, 'player:user-42');
   assert.equal(result.player.accountId, 'user-42');
+  assert.equal(result.player.permissions.controlAnyCharacter, false);
   assert.equal(Object.hasOwn(result.player, 'password'), false);
   assert.equal(Object.hasOwn(result.player, 'accessToken'), false);
 });
