@@ -63,6 +63,32 @@ test('game runtime systems are registered in deterministic lifecycle order', () 
   assert.deepEqual(runtime.systems.map(system => system.priority), [5, 10, 20, 30, 40, 39, 40, 45, 45]);
 });
 
+
+test('Runtime registra o gerenciador central após o Ship Computer usando a IA de bordo existente', () => {
+  const runtime = fakeRuntime();
+  const ai = {
+    snapshot: () => ({ id: 'alexia-onboard-ai', status: 'online' }),
+    getDatabase: () => ({ messages: [], knowledge: [] }),
+    getConversationHistory: () => [],
+    processMessage: () => ({ ok: true }),
+    processUtterance: () => ({ ok: true }),
+    startVoiceRecognition: () => ({ ok: true }),
+    stopVoiceRecognition: () => ({ ok: true }),
+    executeAuthorized: () => ({ ok: true }),
+    bindCrewController: () => ({ accepted: true })
+  };
+  registerGameRuntimeSystems(runtime, {
+    ...dependencies(),
+    shipComputer: { registerSystems() {}, boot() {}, onboardAI: ai }
+  });
+  const computerIndex = runtime.systems.findIndex(system => system.name === 'ship-computer');
+  const managerIndex = runtime.systems.findIndex(system => system.name === 'character-ai-manager');
+  const crewIndex = runtime.systems.findIndex(system => system.name === 'alexia-crew');
+  assert.ok(managerIndex > computerIndex);
+  assert.ok(crewIndex > managerIndex);
+  assert.equal(runtime.systems[managerIndex].priority, 36);
+});
+
 test('camera runtime is registered before gameplay at its dedicated priority', () => {
   const runtime = fakeRuntime();
   const cameraRuntime = {
