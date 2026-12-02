@@ -129,5 +129,25 @@ test('reautenticação reutiliza identidade estável e restauração mantém os 
   restored.restore(manager.snapshot());
   assert.equal(restored.get('player:user-42').activeCharacterId, 'avatar-one');
   assert.equal(restored.get('player:user-42').ownedCharacterIds[0], 'avatar-one');
-  assert.equal(restored.getActiveId(), 'player:user-42');
+  assert.equal(restored.getActiveId(), null);
+  assert.equal(restored.get('player:user-42').status, 'offline');
+  assert.equal(restored.get('player:user-42').sessionId, null);
+});
+
+
+test('retoma o jogador local sem perder seus vínculos de controle', () => {
+  const { manager } = fixture();
+  manager.openGuestSession({ id: 'player-local', sessionId: 'local-one' });
+  manager.attachCharacter('player-local', 'max-character', { ownership: 'control' });
+  const restored = createPlayerManager({ hasCharacter: () => true });
+  restored.restore(manager.snapshot());
+  const resumed = restored.openGuestSession({
+    id: 'player-local',
+    displayName: 'Explorador local',
+    sessionId: 'local-two'
+  });
+  assert.equal(resumed.accepted, true);
+  assert.equal(resumed.player.sessionId, 'local-two');
+  assert.equal(resumed.player.status, 'online');
+  assert.deepEqual(resumed.player.controllableCharacterIds, ['max-character']);
 });
