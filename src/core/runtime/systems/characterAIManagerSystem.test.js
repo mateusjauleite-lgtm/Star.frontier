@@ -66,6 +66,9 @@ test('Max e Alexia são registrados separadamente e permanecem online de forma i
   assert.equal(manager.get('alexia-ai').status, 'failed');
   assert.notEqual(manager.getProvider('max-character-core'), manager.getProvider('alexia-ai'));
   assert.equal(context.maxAIProvider, maxProvider);
+  const message = await manager.processMessage('max-character-core', 'Quem é você?');
+  assert.equal(message.accepted, true);
+  assert.match(message.response.response, /Max/);
 });
 
 test('falha do Max não impede a inicialização da Alexia', async () => {
