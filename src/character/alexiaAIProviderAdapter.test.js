@@ -79,6 +79,23 @@ test('memória e histórico permanecem no mesmo banco original antes e depois do
   assert.equal(adapter.initialize({ shipComputerAI: ai }).ok, true);
 });
 
+
+test('gerenciador reflete o estado real do Ship Computer e bloqueia mensagens quando ele fica offline', async () => {
+  let status = 'online';
+  const { ai } = makeExistingAI();
+  ai.snapshot = () => ({ id: 'alexia-onboard-ai', status });
+  const adapter = createAlexiaAIProviderAdapter({ getExistingAI: () => ai });
+  const manager = createCharacterAIManager();
+  manager.register({ id: 'alexia-ai', name: 'Alexia', role: 'shipboard-ai', provider: adapter });
+  await manager.initialize('alexia-ai', { shipComputerAI: ai });
+  assert.equal(manager.get('alexia-ai').status, 'online');
+  status = 'offline';
+  assert.equal(manager.get('alexia-ai').status, 'offline');
+  assert.deepEqual(await manager.processMessage('alexia-ai', 'status'), {
+    accepted: false, reason: 'agent-offline'
+  });
+});
+
 test('encerramento do adaptador delega a energia e a voz ao Ship Computer', async () => {
   const { ai, calls } = makeExistingAI();
   const adapter = createAlexiaAIProviderAdapter({ getExistingAI: () => ai });
