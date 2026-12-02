@@ -47,12 +47,25 @@ function normalizeMaxProfile(profile) {
 
 function dispatchCharacterSelection(profile, previous) {
   const documentRef = globalThis.document;
-  if (!documentRef || typeof globalThis.CustomEvent !== 'function') return;
-  const event = new globalThis.CustomEvent('starfrontier:character-selected', {
-    detail: { profile, previous },
-    cancelable: true
-  });
-  return documentRef.dispatchEvent(event);
+  if (documentRef && typeof globalThis.CustomEvent === 'function') {
+    const event = new globalThis.CustomEvent('starfrontier:character-selected', {
+      detail: { profile, previous },
+      cancelable: true
+    });
+    if (!documentRef.dispatchEvent(event)) return false;
+  }
+
+  const player = sharedPlayerManager?.getActive?.();
+  if (!player) return true;
+
+  let allowed = sharedPlayerManager.canControl(player.id, profile.id);
+  if (!allowed && (player.kind === 'guest' || player.permissions?.controlAnyCharacter === true)) {
+    const granted = sharedPlayerManager.attachCharacter(player.id, profile.id, { ownership: 'control' });
+    allowed = Boolean(granted?.accepted) && sharedPlayerManager.canControl(player.id, profile.id);
+  }
+  if (!allowed) return false;
+
+  return sharedPlayerManager.selectCharacter(player.id, profile.id).accepted;
 }
 
 function dispatchRosterChange(snapshot) {
