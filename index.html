@@ -19,13 +19,49 @@
 
 <body>
 
-  <!-- TELA INICIAL: aparece depois do carregamento e antes do login -->
-  <section id="startup-screen" class="screen hidden" aria-label="Entrada do jogo">
-    <div class="loading-card startup-card">
-      <div class="loading-brand">STAR FRONTIER</div>
-      <div class="loading-kicker">SISTEMAS PRONTOS</div>
-      <p class="startup-message">Sua próxima jornada começa aqui.</p>
-      <button id="startup-play-btn" class="primary startup-play-btn" type="button">JOGAR</button>
+  <!-- EXPERIÊNCIA DE BOAS-VINDAS -->
+  <section id="startup-screen" class="screen hidden" aria-label="Boas-vindas ao Star Frontier">
+    <div class="startup-shell">
+      <header class="startup-topbar">
+        <div class="startup-brand-lockup">
+          <span class="startup-brand-mark" aria-hidden="true">SF</span>
+          <span><b>STAR FRONTIER</b><small>PROGRAMA DE EXPLORAÇÃO</small></span>
+        </div>
+        <div class="startup-online"><i></i><span>SISTEMAS DE ENTRADA ONLINE</span></div>
+      </header>
+
+      <main class="startup-hero">
+        <section class="startup-copy">
+          <p class="startup-eyebrow"><span>01</span> · UMA NOVA FRONTEIRA</p>
+          <h1>O universo<br><em>não termina</em><br>aqui.</h1>
+          <p class="startup-message">Assuma seu lugar a bordo. Explore mundos, descubra sinais desconhecidos e escreva sua própria jornada entre as estrelas.</p>
+          <div class="startup-cta">
+            <button id="startup-play-btn" class="startup-play-btn" type="button">
+              <span>ACESSAR CENTRAL</span><b aria-hidden="true">↗</b>
+            </button>
+            <small>ACESSO À CONTA E À EXPERIÊNCIA</small>
+          </div>
+        </section>
+
+        <section class="startup-visual" aria-label="Ilustração da nave em órbita">
+          <div class="startup-visual-grid" aria-hidden="true"></div>
+          <div class="startup-coordinate startup-coordinate-top">SECTOR 07 <span>·</span> DEEP SPACE</div>
+          <div class="startup-planet startup-planet-earth" aria-hidden="true"></div>
+          <div class="startup-orbit startup-orbit-one" aria-hidden="true"></div>
+          <div class="startup-orbit startup-orbit-two" aria-hidden="true"></div>
+          <div class="startup-moon" aria-hidden="true"></div>
+          <div class="startup-ship-silhouette" aria-hidden="true"><i></i><b></b><span></span></div>
+          <div class="startup-visual-caption"><i></i><span>AURORA-7</span><small>NAVE DE EXPLORAÇÃO</small></div>
+          <div class="startup-coordinate startup-coordinate-bottom">22°17'47.0"S <span>/</span> 48°33'25.2"W</div>
+        </section>
+      </main>
+
+      <footer class="startup-feature-grid">
+        <article class="startup-feature startup-feature-cyan"><span>01 / NAVE</span><b>AURORA-7</b><small>Uma base móvel entre as estrelas</small></article>
+        <article class="startup-feature startup-feature-violet"><span>02 / DESTINO</span><b>TERRA E LUA</b><small>Mundos para explorar e conhecer</small></article>
+        <article class="startup-feature startup-feature-amber"><span>03 / MISSÃO</span><b>FRONTEIRA ABERTA</b><small>Descoberta, ciência e sobrevivência</small></article>
+      </footer>
+      <div class="startup-bottomline"><span>STAR FRONTIER <i>·</i> EXPERIÊNCIA EM DESENVOLVIMENTO</span><span>BUILD / MOBILE</span></div>
     </div>
   </section>
 
@@ -245,23 +281,67 @@
       </section>
     </div>
 
-    <!-- TELA DE CARREGAMENTO -->
-    <div id="loading-screen" class="loading-screen hidden">
-      <div class="loading-card">
-        <div class="loading-brand">STAR FRONTIER</div>
-        <div class="loading-kicker">PREPARANDO A MISSÃO</div>
-        <div class="loading-orbit" aria-hidden="true">
-          <span class="loading-planet"></span>
-          <span class="loading-moon"></span>
-        </div>
-        <div id="loading-status" class="loading-status">Iniciando sistemas da missão...</div>
-        <div class="loading-progress">
-          <div id="loading-progress-fill" class="loading-progress-fill"></div>
-        </div>
-        <div class="loading-footer">
-          <span>SISTEMAS DA NAVE</span>
-          <b id="loading-progress-value">6%</b>
-        </div>
+    <!-- CARREGAMENTO CINEMATOGRÁFICO COM PROGRESSO REAL -->
+    <div id="loading-screen" class="loading-screen hidden" aria-label="Inicializando Star Frontier">
+      <div class="loading-shell">
+        <header class="loading-topbar">
+          <div class="loading-brand-lockup">
+            <span class="loading-brand-mark" aria-hidden="true">SF</span>
+            <span><b>STAR FRONTIER</b><small>FLIGHT SYSTEMS / STARTUP SEQUENCE</small></span>
+          </div>
+          <div class="loading-top-status"><i></i> INICIALIZAÇÃO LOCAL</div>
+        </header>
+
+        <main class="loading-main">
+          <section class="loading-feature">
+            <div class="loading-slide-stage">
+              <article class="loading-slide is-active" data-startup-slide data-scene="earth" aria-hidden="false">
+                <div class="loading-scene-stars" aria-hidden="true"></div>
+                <div class="loading-scene-earth" aria-hidden="true"></div>
+                <div class="loading-scene-orbit" aria-hidden="true"></div>
+                <div class="loading-scene-moon" aria-hidden="true"></div>
+                <div class="loading-scene-label"><span>PLANETA AZUL</span><b>01</b></div>
+              </article>
+              <article class="loading-slide" data-startup-slide data-scene="aurora" aria-hidden="true">
+                <div class="loading-scene-stars" aria-hidden="true"></div>
+                <div class="loading-scene-nebula" aria-hidden="true"></div>
+                <div class="loading-scene-ship" aria-hidden="true"><i></i><b></b><span></span></div>
+                <div class="loading-scene-label"><span>AURORA-7 / EXPLORAÇÃO</span><b>02</b></div>
+              </article>
+              <article class="loading-slide" data-startup-slide data-scene="frontier" aria-hidden="true">
+                <div class="loading-scene-stars" aria-hidden="true"></div>
+                <div class="loading-scene-gateway" aria-hidden="true"><i></i><b></b></div>
+                <div class="loading-scene-label"><span>ALÉM DO CONHECIDO</span><b>03</b></div>
+              </article>
+            </div>
+
+            <div class="loading-slide-copy">
+              <p class="loading-eyebrow">TRANSMISSÃO DE BORDO <span>·</span> UNIVERSO STAR FRONTIER</p>
+              <h1>Uma galáxia<br><em>à sua espera.</em></h1>
+              <p>Prepare-se para explorar sistemas, visitar mundos e descobrir o que existe além das rotas conhecidas.</p>
+            </div>
+            <div class="loading-slide-controls" aria-label="Selecionar apresentação">
+              <button type="button" data-startup-slide-select class="is-active" aria-label="Mostrar slide 1" aria-pressed="true"></button>
+              <button type="button" data-startup-slide-select aria-label="Mostrar slide 2" aria-pressed="false"></button>
+              <button type="button" data-startup-slide-select aria-label="Mostrar slide 3" aria-pressed="false"></button>
+            </div>
+          </section>
+
+          <aside class="loading-console" aria-label="Progresso da inicialização">
+            <div class="loading-console-heading"><span>SEQUÊNCIA DE BOOT</span><b id="loading-stage-counter">00 / 03</b></div>
+            <div class="loading-console-core" aria-hidden="true"><span class="loading-core-ring"></span><span class="loading-core-orbit"></span><b>SF</b></div>
+            <p class="loading-console-label">ETAPA ATUAL</p>
+            <h2 id="loading-stage-name">Aguardando inicialização</h2>
+            <p id="loading-status" class="loading-status" aria-live="polite">Preparando os sistemas de entrada...</p>
+            <div id="loading-progress" class="loading-progress" role="progressbar" aria-label="Progresso real da inicialização" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div id="loading-progress-fill" class="loading-progress-fill"></div>
+            </div>
+            <div class="loading-footer"><span>PROGRESSO CONCLUÍDO</span><b id="loading-progress-value">0%</b></div>
+            <div class="loading-stage-legend"><span><i></i> INTERFACE</span><span><i></i> DISPOSITIVO</span><span><i></i> CONTROLES</span></div>
+          </aside>
+        </main>
+
+        <footer class="loading-bottomline"><span>STAR FRONTIER <i>·</i> EXPLORAÇÃO SEM LIMITES</span><span>AGUARDE A PREPARAÇÃO DOS SISTEMAS</span></footer>
       </div>
     </div>
 
