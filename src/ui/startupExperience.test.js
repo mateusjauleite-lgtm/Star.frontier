@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getStartupProgressPresentation } from './startupExperience.js';
+import { getStartupProgressPresentation, getStartupSlideCopy } from './startupExperience.js';
 
 test('startup progress is clamped to a valid percentage', () => {
   assert.equal(getStartupProgressPresentation({ status: 'running', progress: 140 }).progress, 100);
@@ -29,4 +29,21 @@ test('ready and failed states are explicit without fabricating progress', () => 
   assert.equal(failed.state, 'failed');
   assert.equal(failed.progress, 25);
   assert.equal(failed.stageCounter, '-- / 03');
+});
+
+test('each startup slide provides its own safe caption content', () => {
+  const copy = getStartupSlideCopy({
+    eyebrow: 'AURORA-7 / 02',
+    titlePrimary: 'Sua nave.',
+    titleAccent: 'Sua base.',
+    description: 'Uma nave de exploração.'
+  });
+
+  assert.deepEqual(copy, {
+    eyebrow: 'AURORA-7 / 02',
+    titlePrimary: 'Sua nave.',
+    titleAccent: 'Sua base.',
+    description: 'Uma nave de exploração.'
+  });
+  assert.equal(getStartupSlideCopy({}).titleAccent, 'à sua espera.');
 });
