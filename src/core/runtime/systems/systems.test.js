@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { EntityManager } from '../../entities/EntityManager.js';
 import { registerGameRuntimeSystems } from './registerGameRuntimeSystems.js';
 import { createRuntimeBridge } from '../RuntimeBridge.js';
+import { createMaxCharacterAI } from '../../../character/maxCharacterAI.js';
 
 function fakeRuntime() {
   const systems = [];
@@ -87,6 +88,19 @@ test('Runtime registra o gerenciador central após o Ship Computer usando a IA d
   assert.ok(managerIndex > computerIndex);
   assert.ok(crewIndex > managerIndex);
   assert.equal(runtime.systems[managerIndex].priority, 36);
+});
+
+
+test('Runtime registra o núcleo independente do Max no gerenciador central mesmo sem Ship Computer', () => {
+  const runtime = fakeRuntime();
+  const maxAIProvider = createMaxCharacterAI();
+  registerGameRuntimeSystems(runtime, {
+    ...dependencies(),
+    maxAIProvider
+  });
+  const managerSystem = runtime.systems.find(system => system.name === 'character-ai-manager');
+  assert.ok(managerSystem);
+  assert.equal(managerSystem.priority, 36);
 });
 
 test('camera runtime is registered before gameplay at its dedicated priority', () => {
