@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createCharacterAIManager } from '../../../character/characterAIManager.js';
 import { createAlexiaAIProviderAdapter } from '../../../character/alexiaAIProviderAdapter.js';
 import { createCharacterAIManagerRuntimeSystem } from './characterAIManagerSystem.js';
+import { createCharacterActorRuntimeSystem } from './characterActorRuntimeSystem.js';
 
 function makeAI(status = 'online') {
   return {
@@ -41,6 +42,60 @@ test('falha da IA da Alexia é isolada e não lança erro de inicialização do 
   assert.equal(result.accepted, false);
   assert.equal(manager.get('alexia-ai').status, 'failed');
   assert.equal(context.characterAIManager, manager);
+});
+
+
+test('alternar Max e Alexia como personagem controlado não reinicializa a inteligência da Alexia', async () => {
+  let initializeCalls = 0;
+  const ai = makeAI();
+  const originalInitialize = ai.snapshot;
+  const provider = createAlexiaAIProviderAdapter({ getExistingAI: () => ai });
+  const manager = createCharacterAIManager();
+  const originalProvider = {
+    ...provider,
+    initialize(context) {
+      initializeCalls += 1;
+      return provider.initialize(context);
+    }
+  };
+  const aiSystem = createCharacterAIManagerRuntimeSystem({
+    manager,
+    alexiaProvider: originalProvider
+  });
+  const context = { shipComputerAI: ai };
+  await aiSystem.initialize(context);
+
+  const max = { id: 'player-primary', data: {} };
+  const alexia = { id: 'alexia-crew', data: {} };
+  let active = max;
+  const roster = {
+    getActive: () => active,
+    get: id => id === active.id ? active : (id === max.id ? max : alexia),
+    update(id, patch) {
+      const profile = id === max.id ? max : alexia;
+      Object.assign(profile, patch);
+      return profile;
+    }
+  };
+  const actors = new Map([
+    [max.id, { captureSession: () => null }],
+    [alexia.id, { captureSession: () => null }]
+  ]);
+  const actorSystem = createCharacterActorRuntimeSystem({
+    manager: roster,
+    resolveActor: profile => actors.get(profile.id),
+    documentRef: null
+  });
+  actorSystem.initialize();
+  assert.equal(actorSystem.activate(alexia), true);
+  active = alexia;
+  assert.equal(actorSystem.activate(max), true);
+  active = max;
+
+  assert.equal(initializeCalls, 1);
+  assert.equal(manager.get('alexia-ai').status, 'online');
+  assert.equal(manager.getProvider('alexia-ai'), originalProvider);
+  assert.equal(ai.snapshot, originalInitialize);
 });
 
 test('encerrar e reinicializar o sistema mantém identidade do provedor', async () => {
