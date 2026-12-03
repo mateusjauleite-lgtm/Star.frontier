@@ -103,3 +103,25 @@ flowchart TD
   H --> I[Memória, permissões e Ship Computer]
   I --> J[Runtime físico da Alexia]
 ```
+
+
+## Integração dos dois núcleos ao Ship Computer
+
+A camada de computador da nave continua independente do ciclo de vida de qualquer personagem. O Ship Computer inicializa seus próprios sistemas e publica sua instância original de `onboardAI`; o Central Character AI Manager conecta os provedores somente depois que o computador está online.
+
+O Ship Computer mantém um registro de fontes de inteligência por ID estável:
+- `alexia-ai` aponta para o adaptador da instância original `shipComputer.onboardAI`;
+- `max-character-core` aponta para o provedor independente de Max;
+- uma fonte já registrada não pode ser substituída silenciosamente por outra instância;
+- consultas internas são encaminhadas ao provedor selecionado, sem criar uma segunda interface de conversa;
+- operações passam pelo mesmo controle de permissões por terminal/sistema e pela lista de comandos registrados, com a identidade da fonte registrada na autoridade da operação.
+
+A interface de chat e o reconhecimento de voz continuam pertencendo exclusivamente à IA de bordo da Alexia. O Max não recebe chat nem comandos de voz no AURORA OS por esta integração.
+
+APIs do Ship Computer: `registerIntelligenceSource`, `unregisterIntelligenceSource`, `listIntelligenceSources`, `consultIntelligence` e `dispatchIntelligenceOperation`.
+
+## Permanência simultânea dos atores Max e Alexia
+
+A seleção do personagem controlado agora preserva os grupos 3D de Max (`player-primary`) e Alexia (`alexia-crew`) visíveis no mundo. A troca interrompe somente a entrada de movimento do ator anterior e atualiza o conjunto de controle, câmera e HUD do ator selecionado. Outros perfis podem ser ocultados sem destruir seus atores ou apagar suas sessões.
+
+As sessões continuam sendo salvas por perfil, incluindo posição, rotação, referencial de mundo/nave, velocidade, condição física, câmera e layout individual do HUD. O registro de IA não é reinicializado pela seleção de personagem.
