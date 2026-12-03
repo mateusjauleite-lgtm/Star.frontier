@@ -289,7 +289,7 @@ export function createMaxCharacterAI({
     const findings = systems
       .filter(system => warningStates.has(String(system.status || '').toLowerCase()))
       .map(system => ({
-        id: String(system.id || 'unknown-system'),
+        id: String(system.id || system.systemId || 'unknown-system'),
         name: String(system.name || system.id || 'Sistema sem identificação'),
         status: String(system.status || 'unknown')
       }));
