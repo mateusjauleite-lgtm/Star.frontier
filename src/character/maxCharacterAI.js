@@ -189,7 +189,7 @@ export function createMaxCharacterAI({
       },
       autonomy: clone(database.autonomy),
       voice: { state: voiceState, supported: voiceState !== 'unsupported' },
-      actor: getActorSnapshot()
+      actor: getBoundActorSnapshot()
     };
   }
 
@@ -239,9 +239,18 @@ export function createMaxCharacterAI({
     };
   }
 
-  async function initialize() {
+  async function initialize(context = {}) {
     if (disposed) return { ok: false, reason: 'max-ai-disposed' };
     if (initialized) return { ok: true, changed: false, id: 'max-character-core' };
+
+    // O núcleo lógico do Max continua independente, mas recebe a referência
+    // do ator físico do Runtime, no mesmo limite de integração usado pela Alexia.
+    const actorController = context.characterActor || getActor();
+    if (actorController) {
+      const binding = bindActorController(actorController);
+      if (!binding.accepted) return { ok: false, reason: binding.reason };
+    }
+
     loadDatabase();
     initialized = true;
     voiceState = (speechRecognitionFactory || globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition)
@@ -503,6 +512,7 @@ export function createMaxCharacterAI({
   async function shutdown() {
     if (disposed) return { ok: true, changed: false };
     stopVoiceRecognition();
+    bindActorController(null);
     initialized = false;
     persist();
     return { ok: true, changed: true, preservedMemory: true };
@@ -510,6 +520,7 @@ export function createMaxCharacterAI({
 
   function dispose() {
     stopVoiceRecognition();
+    bindActorController(null);
     initialized = false;
     disposed = true;
     persist();
