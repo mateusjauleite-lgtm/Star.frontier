@@ -1314,20 +1314,22 @@ async function startGame() {
             activeCharacterProfileId = profile.id;
             characterEquipment.setActiveProfile(profile);
             const session = profile.data?.session || null;
+            const actorFrameId = session?.frameId || actor.group?.userData?.characterFrameId || null;
             characterInWorldFrame = session
               ? Boolean(session.inWorldFrame)
-              : (actor.group?.userData?.characterFrameId === 'earth-global' || actor.group?.userData?.characterFrameId === 'earth-surface');
+              : (actorFrameId === 'earth-global' || actorFrameId === 'earth-surface');
             if (actor.group) {
-              actor.group.userData.characterFrameId = session?.frameId ||
+              actor.group.userData.characterFrameId = actorFrameId ||
                 (characterInWorldFrame ? 'earth-global' : 'aurora-7');
             }
-            characterWorldGrounded = session
-              ? Boolean(session.grounded ?? true)
-              : (previousProfile ? characterWorldGrounded : true);
-            if (session?.worldVelocity && [session.worldVelocity.x, session.worldVelocity.y, session.worldVelocity.z].every(Number.isFinite)) {
-              characterWorldVelocity.set(session.worldVelocity.x, session.worldVelocity.y, session.worldVelocity.z);
-            } else if (!previousProfile || previousProfile.id === 'alexia-crew') {
+            characterWorldGrounded = Boolean(session?.grounded ?? true);
+            const actorVelocity = session?.worldVelocity || actor.group?.userData?.worldVelocity || null;
+            if (actorVelocity && [actorVelocity.x, actorVelocity.y, actorVelocity.z].every(Number.isFinite)) {
+              characterWorldVelocity.set(actorVelocity.x, actorVelocity.y, actorVelocity.z);
+              if (actor.group) actor.group.userData.worldVelocity = { ...actorVelocity };
+            } else {
               characterWorldVelocity.set(0, 0, 0);
+              if (actor.group) actor.group.userData.worldVelocity = { x: 0, y: 0, z: 0 };
             }
             if (!characterInWorldFrame && characterDeckFrame && actor.group.parent !== characterDeckFrame) {
               characterDeckFrame.attach(actor.group);
