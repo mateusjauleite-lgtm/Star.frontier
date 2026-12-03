@@ -1272,8 +1272,9 @@ async function startGame() {
             }
           },
           onDeactivate: actor => {
+            // A troca de controle não remove o ator do mundo; apenas interrompe
+            // a entrada de movimento do personagem que deixou de ser controlado.
             actor.core?.setMovement?.(0, 0);
-            if (actor !== alexiaCharacter && actor.group) actor.group.visible = false;
           },
           onDispose: () => {
             playerCharacterActor?.dispose?.();
@@ -1281,16 +1282,14 @@ async function startGame() {
             runtimeCharacterActors.clear();
           },
           onActivate: (actor, profile, previousActor, previousProfile) => {
-            if (previousActor && previousActor !== alexiaCharacter && previousActor.group) {
-              previousActor.group.visible = false;
-            }
-            if (playerCharacterModel?.group && actor.group !== playerCharacterModel.group) {
-              playerCharacterModel.group.visible = false;
-            }
-            for (const otherActor of runtimeCharacterActors.values()) {
-              if (otherActor !== actor && otherActor.group) otherActor.group.visible = false;
-            }
+            // Max e Alexia mantêm seus próprios atores no mundo. A seleção
+            // altera somente quem recebe controle/câmera/HUD, nunca visibilidade
+            // ou existência do personagem que ficou em segundo plano.
             if (alexiaCharacter?.group) alexiaCharacter.group.visible = true;
+            if (playerCharacterModel?.group) playerCharacterModel.group.visible = true;
+            for (const otherActor of runtimeCharacterActors.values()) {
+              if (otherActor.group) otherActor.group.visible = true;
+            }
             if (actor.group) actor.group.visible = true;
             actor.core?.setMovement?.(0, 0);
             characterModel = actor.model || actor;
