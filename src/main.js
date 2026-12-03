@@ -1258,7 +1258,20 @@ async function startGame() {
             };
           },
           restoreSession: (actor, session, profile) => {
-            if (!session) return;
+            if (!session || !actor?.group) return;
+            const frameId = session.frameId || (session.inWorldFrame ? 'earth-global' : 'aurora-7');
+            const inWorldFrame = frameId === 'earth-global' || frameId === 'earth-surface';
+
+            // Primeiro troca o pai/referencial preservando a transformação mundial;
+            // só depois aplica a posição local salva naquele referencial.
+            if (inWorldFrame && scene && actor.group.parent !== scene) {
+              scene.attach(actor.group);
+            } else if (!inWorldFrame && characterDeckFrame && actor.group.parent !== characterDeckFrame) {
+              characterDeckFrame.attach(actor.group);
+            } else if (!inWorldFrame && !characterDeckFrame && shipVisual && actor.group.parent !== shipVisual) {
+              shipVisual.attach(actor.group);
+            }
+
             if (session.position && [session.position.x, session.position.y, session.position.z].every(Number.isFinite)) {
               actor.group.position.set(session.position.x, session.position.y, session.position.z);
             }
@@ -1268,8 +1281,7 @@ async function startGame() {
             if (Number.isFinite(session.health)) actor.core?.setHealth?.(session.health);
             if (Number.isFinite(session.stamina)) actor.core?.setStamina?.(session.stamina);
             if (typeof session.grounded === 'boolean') actor.core?.setGrounded?.(session.grounded);
-            actor.physics?.reset?.(actor.group?.position?.y ?? 0);
-            const frameId = session.frameId || (session.inWorldFrame ? 'earth-global' : 'aurora-7');
+            actor.physics?.reset?.(actor.group.position.y ?? 0);
             actor.group.userData.characterFrameId = frameId;
             if (session.worldVelocity && [session.worldVelocity.x, session.worldVelocity.y, session.worldVelocity.z].every(Number.isFinite)) {
               actor.group.userData.worldVelocity = { ...session.worldVelocity };
@@ -1277,13 +1289,7 @@ async function startGame() {
                 characterWorldVelocity.set(session.worldVelocity.x, session.worldVelocity.y, session.worldVelocity.z);
               }
             }
-            if (session.inWorldFrame && scene && actor.group.parent !== scene) {
-              scene.attach(actor.group);
-            } else if (!session.inWorldFrame && characterDeckFrame && actor.group.parent !== characterDeckFrame) {
-              characterDeckFrame.attach(actor.group);
-            } else if (!session.inWorldFrame && !characterDeckFrame && shipVisual && actor.group.parent !== shipVisual) {
-              shipVisual.attach(actor.group);
-            }
+            actor.group.updateMatrixWorld?.(true);
           },
           onDeactivate: (actor, profile) => {
             // Max e Alexia continuam presentes; outros perfis podem ser
@@ -1536,7 +1542,12 @@ async function startGame() {
         characterModel.group !== playerCharacterModel?.group) {
       throw new Error('O perfil player-primary não está vinculado ao modelo 3D do Personagem 1.');
     }
+    startupStage = 'preparação do referencial individual do personagem';
     await loadingStep(84, 'Sistemas do Runtime inicializados. Preparando o explorador...');
+    if (!scene?.isScene) throw new Error('A cena 3D não está disponível para criar o referencial do personagem.');
+    if (!shipVisual?.isObject3D || !shipVisual.matrixWorld?.isMatrix4) {
+      throw new Error('O modelo visual da Aurora-7 não possui um referencial 3D válido para o personagem.');
+    }
     // Referencial próprio: posição local preservada, sem herdar a hierarquia do casco.
     characterDeckFrame = new THREE.Group();
     characterDeckFrame.name = 'character-deck-reference-frame';
