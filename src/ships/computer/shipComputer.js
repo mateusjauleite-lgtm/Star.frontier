@@ -7,7 +7,8 @@ const clone = value => value == null ? value : JSON.parse(JSON.stringify(value))
 export function createShipComputer({
   shipId = 'aurora-7',
   displayName = 'COMPUTADOR DA NAVE',
-  aiDatabaseAdapter = null
+  aiDatabaseAdapter = null,
+  enableOnboardAI = true
 } = {}) {
   const systems = new Map();
   const terminals = new Map();
@@ -270,7 +271,7 @@ export function createShipComputer({
     return { status, name: system.name };
   }
 
-  onboardAI = createShipComputerAI({
+  onboardAI = enableOnboardAI ? createShipComputerAI({
     shipId,
     getSnapshot,
     getSystemIds: () => [...systems.keys()],
@@ -280,7 +281,7 @@ export function createShipComputer({
     isOnline: () => online,
     databaseAdapter: aiDatabaseAdapter,
     onChange: publish
-  });
+  }) : null;
 
   function subscribe(listener) {
     if (typeof listener !== 'function') throw new TypeError('Listener inválido.');
