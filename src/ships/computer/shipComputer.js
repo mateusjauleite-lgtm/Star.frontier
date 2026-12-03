@@ -44,7 +44,8 @@ export function createShipComputer({
         name: terminal.name,
         connected: connectedTerminalIds.has(terminal.id)
       })),
-      onboardAI: onboardAI?.snapshot?.() ?? { status: 'offline' }
+      onboardAI: onboardAI?.snapshot?.() ?? { status: 'offline' },
+      intelligenceSources: listIntelligenceSources()
     };
   }
 
