@@ -13,6 +13,7 @@ export function createShipComputer({
   const terminals = new Map();
   const listeners = new Set();
   const aiPermissions = new Map();
+  const intelligenceSources = new Map();
   let online = false;
   let activeTerminalId = null;
   const connectedTerminalIds = new Set();
@@ -166,13 +167,78 @@ export function createShipComputer({
       const result = handler(payload, {
         shipId,
         terminalId,
-        operator: 'ALEXIA',
+        operator: String(authority || 'onboard-ai').toUpperCase(),
         authority: authority || 'onboard-ai'
       });
       return { ok: true, result };
     } catch (error) {
       return { ok: false, reason: 'command-failed', error };
     }
+  }
+
+  function registerIntelligenceSource({ id, name = id, role = 'companion', provider } = {}) {
+    const sourceId = String(id || '').trim();
+    if (!online) return { accepted: false, reason: 'ship-computer-offline' };
+    if (!sourceId || !provider || typeof provider !== 'object') {
+      return { accepted: false, reason: 'invalid-intelligence-source' };
+    }
+    const existing = intelligenceSources.get(sourceId);
+    if (existing) {
+      return existing.provider === provider
+        ? { accepted: true, changed: false, id: sourceId }
+        : { accepted: false, reason: 'intelligence-source-already-registered' };
+    }
+    intelligenceSources.set(sourceId, { id: sourceId, name: String(name || sourceId), role: String(role || 'companion'), provider });
+    publish();
+    return { accepted: true, changed: true, id: sourceId };
+  }
+
+  function unregisterIntelligenceSource(id, provider = null) {
+    const sourceId = String(id || '').trim();
+    const existing = intelligenceSources.get(sourceId);
+    if (!existing || (provider && existing.provider !== provider)) return false;
+    intelligenceSources.delete(sourceId);
+    publish();
+    return true;
+  }
+
+  function listIntelligenceSources() {
+    return [...intelligenceSources.values()].map(source => {
+      let status = 'unknown';
+      try { status = source.provider.getStatus?.() || source.provider.getSnapshot?.()?.status || 'registered'; }
+      catch { status = 'unknown'; }
+      return { id: source.id, name: source.name, role: source.role, status };
+    });
+  }
+
+  async function consultIntelligence({ sourceId, query, context = {} } = {}) {
+    if (!online) return { ok: false, reason: 'ship-computer-offline' };
+    const source = intelligenceSources.get(String(sourceId || '').trim());
+    if (!source) return { ok: false, reason: 'intelligence-source-not-registered' };
+    const status = source.provider.getStatus?.() || source.provider.getSnapshot?.()?.status;
+    if (status && status !== 'online') return { ok: false, reason: 'intelligence-source-offline' };
+    if (typeof source.provider.processMessage !== 'function') {
+      return { ok: false, reason: 'intelligence-consultation-unavailable' };
+    }
+    try {
+      const result = await source.provider.processMessage(String(query || ''), {
+        source: 'ship-computer-internal',
+        context: clone(context),
+        requireWakeWord: false
+      });
+      return { ok: true, sourceId: source.id, result };
+    } catch (error) {
+      return { ok: false, reason: 'intelligence-consultation-failed', error: String(error?.message || error) };
+    }
+  }
+
+  function dispatchIntelligenceOperation({ sourceId, terminalId, systemId, command, payload = {} } = {}) {
+    if (!online) return { ok: false, reason: 'ship-computer-offline' };
+    const source = intelligenceSources.get(String(sourceId || '').trim());
+    if (!source) return { ok: false, reason: 'intelligence-source-not-registered' };
+    const status = source.provider.getStatus?.() || source.provider.getSnapshot?.()?.status;
+    if (status && status !== 'online') return { ok: false, reason: 'intelligence-source-offline' };
+    return dispatchAuthorizedAI({ terminalId, systemId, command, payload, authority: source.id });
   }
 
   function inspectTelemetry(id) {
@@ -233,6 +299,11 @@ export function createShipComputer({
     grantAIPermission,
     revokeAIPermission,
     listAIPermissions,
+    registerIntelligenceSource,
+    unregisterIntelligenceSource,
+    listIntelligenceSources,
+    consultIntelligence,
+    dispatchIntelligenceOperation,
     inspectTelemetry,
     onboardAI,
     getSnapshot,
