@@ -129,3 +129,14 @@ test('matriz desligada interrompe novos fornecimentos sem apagar reservas já ar
   assert.equal(matrix.powerBuses.operations.draw(1, 1), 0);
   assert.equal(matrix.powerBuses.operations.snapshot().energy, reserve);
 });
+
+test('migra os totais históricos do núcleo para a telemetria EPS da matriz', () => {
+  const state = { warpCoreGeneratedTotal: 125, warpCoreDeliveredTotal: 42, refinedDilithium: 0, plasma: 0 };
+  const matrix = createEnergyMatrixSystem({ state });
+  matrix.initialize();
+  const snapshot = matrix.snapshot();
+  assert.equal(snapshot.generatedTotal, 125);
+  assert.equal(snapshot.deliveredTotal, 42);
+  assert.equal(state.energyMatrixGeneratedTotal, 125);
+  assert.equal(state.energyMatrixDeliveredTotal, 42);
+});
