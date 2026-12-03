@@ -370,3 +370,16 @@ test('Ship Computer integra Max como fonte independente de análise e respeita p
   assert.equal(computer.unregisterIntelligenceSource('max-character-core', maxProvider), true);
   assert.deepEqual(computer.listIntelligenceSources(), []);
 });
+
+
+test('núcleo do Ship Computer inicializa e permanece funcional sem um núcleo de personagem', () => {
+  const computer = createShipComputer({ enableOnboardAI: false });
+  computer.registerSystem('power', { name: 'Energia', getStatus: () => 'online' });
+  computer.boot();
+  assert.equal(computer.getSnapshot().online, true);
+  assert.deepEqual(computer.getSnapshot().onboardAI, { status: 'offline' });
+  assert.deepEqual(computer.getSnapshot().intelligenceSources, []);
+  assert.equal(computer.inspectTelemetry('power').status, 'online');
+  computer.shutdown();
+  assert.equal(computer.getSnapshot().online, false);
+});
