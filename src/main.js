@@ -7,6 +7,7 @@ import { registerGameplayActions } from './systems/gameplayActions.js';
 import { createMiningRuntimeSystem } from './systems/miningSystem.js';
 import { loadRuntimeKernel } from './core/runtime/RuntimeKernel.js';
 import { createBootManager } from './core/boot/bootManager.js';
+import { createStartupExperience } from './ui/startupExperience.js';
 import { createDeviceManager } from './core/device/deviceManager.js';
 import { createDisplayMetricsAdapter } from './core/device/displayMetricsAdapter.js';
 import { createRuntimeBridge } from './core/runtime/RuntimeBridge.js';
@@ -81,6 +82,7 @@ const warpCorePowerSystem = createWarpCorePowerSystem({ state, persist: save });
 registerTextInteractionGuard();
 
 const $ = id => document.getElementById(id);
+const startupExperience = createStartupExperience({ documentRef: document });
 const displayMetricsAdapter = createDisplayMetricsAdapter({ windowRef: window });
 const deviceManager = createDeviceManager({ getRenderer: () => renderer });
 const navigationSensorMap = createNavigationSensorMap({ roots: document.querySelectorAll('[data-navigation-sensor-map]') });
@@ -1044,12 +1046,22 @@ function registerComputerSubsystems(deflectorRuntime = null) {
 function loadingStep(percent, message) {
   const fill = $('loading-progress-fill');
   const value = $('loading-progress-value');
+  const track = $('loading-progress');
   const status = $('loading-status');
+  const stage = $('loading-stage-name');
+  const counter = $('loading-stage-counter');
+  const progress = Number.isFinite(Number(percent))
+    ? Math.max(0, Math.min(100, Math.round(Number(percent))))
+    : 0;
 
-  if (fill) fill.style.width = percent + '%';
-  if (value) value.textContent = percent + '%';
+  if (fill) fill.style.width = progress + '%';
+  if (value) value.textContent = progress + '%';
+  if (track) track.setAttribute('aria-valuenow', String(progress));
   if (status) status.textContent = message;
+  if (stage) stage.textContent = 'Preparação da gameplay';
+  if (counter) counter.textContent = 'RUNTIME';
 
+  // Cada marco é publicado após a conclusão de uma fase real.
   return new Promise(resolve => {
     requestAnimationFrame(() => requestAnimationFrame(resolve));
   });
@@ -1060,31 +1072,16 @@ function loadingStep(percent, message) {
 /* INICIALIZAÇÃO DO APLICATIVO: carregamento -> JOGAR -> LOGIN -> MENU */
 async function bootApplication() {
   const loadingScreen = $('loading-screen');
-  const progressFill = $('loading-progress-fill');
-  const progressValue = $('loading-progress-value');
   const statusLabel = $('loading-status');
 
-  // A tela de boot é exibida antes de iniciar qualquer preparação.
-  // O progresso abaixo vem apenas de etapas reais, sem percentuais ou atrasos artificiais.
+  // O boot exibe os slides enquanto o Boot Manager executa etapas reais.
   show('game-screen');
   loadingScreen?.classList.remove('hidden');
+  startupExperience.start();
 
-  const stageMessages = {
-    'interface-visible': 'Preparando a interface inicial...',
-    'device-capabilities': 'Analisando os recursos disponíveis do aparelho...',
-    'input-modes': 'Inicializando os modos de controle...'
-  };
   const bootManager = createBootManager({
     onChange(snapshot) {
-      if (progressFill) progressFill.style.width = snapshot.progress + '%';
-      if (progressValue) progressValue.textContent = snapshot.progress + '%';
-      if (statusLabel) {
-        statusLabel.textContent = snapshot.status === 'failed'
-          ? 'Falha na inicialização: ' + (snapshot.error?.message || 'erro desconhecido')
-          : stageMessages[snapshot.currentStage] || (snapshot.status === 'ready'
-            ? 'Inicialização concluída.'
-            : 'Preparando Star Frontier...');
-      }
+      startupExperience.updateProgress(snapshot);
     }
   });
 
@@ -1111,9 +1108,11 @@ async function bootApplication() {
 
   try {
     await bootManager.run();
+    startupExperience.stop();
     loadingScreen?.classList.add('hidden');
     show('startup-screen');
   } catch (error) {
+    startupExperience.stop();
     console.error('Falha durante a inicialização do Star Frontier:', error);
     if (statusLabel) statusLabel.textContent = 'Não foi possível concluir a inicialização. Reinicie o aplicativo.';
     throw error;
@@ -1135,8 +1134,11 @@ async function startGame() {
   // podem entrar em fullscreen em vários navegadores/WebViews.
   show('game-screen');
   loadingScreen?.classList.remove('hidden');
+  startupExperience.start();
 
   try {
+    // Garante que a tela seja pintada antes das tarefas síncronas de preparação.
+    await loadingStep(0, 'Preparando o ambiente de exploração...');
     if (!runtimeBridge) {
       const runtimeKernel = await loadRuntimeKernel({ maximumDeltaSeconds: 0.04 });
       runtimeBridge = createRuntimeBridge(runtimeKernel);
@@ -1486,7 +1488,8 @@ async function startGame() {
       window.screen?.orientation?.lock?.('landscape')?.catch?.(() => {});
     } catch {}
 
-    await loadingStep(6, 'Iniciando sistemas da missão...');
+    // O marco só avança depois que o núcleo e os registros de sistemas/entidades foram preparados.
+    await loadingStep(38, 'Núcleo e sistemas registrados. Inicializando a missão...');
 
     const runtimeInitialized = await runtimeBridge.initialize({
       state,
@@ -1497,6 +1500,7 @@ async function startGame() {
     if (!runtimeInitialized) {
       throw new Error('O Runtime não conseguiu inicializar seus sistemas.');
     }
+    await loadingStep(84, 'Sistemas do Runtime inicializados. Preparando o explorador...');
     // Referencial próprio: posição local preservada, sem herdar a hierarquia do casco.
     characterDeckFrame = new THREE.Group();
     characterDeckFrame.name = 'character-deck-reference-frame';
@@ -1522,13 +1526,9 @@ async function startGame() {
 
     startupStage = 'integração do personagem e HUD';
     updateCharacterHUD();
+    await loadingStep(96, 'Personagem e interface preparados. Iniciando ciclo de jogo...');
 
     startupStage = 'finalização da gameplay';
-    await loadingStep(100, 'Todos os sistemas prontos. Boa viagem, piloto.');
-    await new Promise(resolve => setTimeout(resolve, 350));
-
-    loadingScreen?.classList.add('hidden');
-
     // O HUD usa medidas do DOM. Só aplicar posições salvas depois que a tela
     // do jogo estiver visível e o WebView concluir o layout em dois frames.
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -1540,11 +1540,15 @@ async function startGame() {
     if (!runtimeBridge.startFrameLoop()) {
       throw new Error('O Runtime não conseguiu iniciar o relógio de frames.');
     }
+    await loadingStep(100, 'Todos os sistemas prontos. Boa viagem, piloto.');
+    startupExperience.stop();
+    loadingScreen?.classList.add('hidden');
     active = true;
 
     updateWallet();
     toast('Setor Orion: aproxime-se dos asteroides para minerar.');
   } catch (error) {
+    startupExperience.stop();
     console.error(`Falha ao iniciar Star Frontier na etapa: ${startupStage}`, error);
 
     active = false;
