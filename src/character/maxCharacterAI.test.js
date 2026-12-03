@@ -166,3 +166,22 @@ test('reconhecimento de fala usa uma única instância por IA e encaminha transc
   assert.equal(recognitionCount, 1);
   assert.equal(ai.stopVoiceRecognition().stopped, true);
 });
+
+
+test('Max analisa a telemetria do Ship Computer sem abrir uma conversa própria', async () => {
+  const ai = createMaxCharacterAI();
+  await ai.initialize();
+  const result = await ai.analyzeShipComputer({
+    query: 'Analise os sistemas',
+    telemetry: { systems: [
+      { id: 'power', name: 'Energia', status: 'online' },
+      { id: 'sensors', name: 'Sensores', status: 'fault' }
+    ] }
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.systemsChecked, 2);
+  assert.deepEqual(result.findings.map(item => item.id), ['sensors']);
+  assert.match(result.response, /Max analisou 2 sistemas/);
+  assert.equal(ai.getConversationHistory().length, 0);
+  assert.equal(ai.getDatabase().observations.at(-1).type, 'ship-computer-analysis');
+});
