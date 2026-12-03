@@ -118,7 +118,7 @@ O Ship Computer mantém um registro de fontes de inteligência por ID estável:
 
 A interface de chat e o reconhecimento de voz continuam pertencendo exclusivamente à IA de bordo da Alexia. O Max não recebe chat nem comandos de voz no AURORA OS por esta integração.
 
-APIs do Ship Computer: `registerIntelligenceSource`, `unregisterIntelligenceSource`, `listIntelligenceSources`, `consultIntelligence` e `dispatchIntelligenceOperation`.
+APIs do Ship Computer: `registerIntelligenceSource`, `unregisterIntelligenceSource`, `listIntelligenceSources`, `consultIntelligence` e `dispatchIntelligenceOperation`. O núcleo também pode ser construído com `enableOnboardAI: false`, permitindo validar/inicializar o computador sem instanciar uma IA de personagem; a composição principal atual continua usando a instância original da Alexia.
 
 ## Permanência simultânea dos atores Max e Alexia
 
