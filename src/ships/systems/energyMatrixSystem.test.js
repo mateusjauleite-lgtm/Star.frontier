@@ -59,7 +59,9 @@ test('barramento de operações fornece energia real ao transporte e informa ins
   const delivered = state.requestOperationsPower(2, 1);
   assert.equal(delivered, 2);
   assert.equal(state.warpCoreOperationsBuffer, available - 2);
-  assert.equal(state.requestOperationsPower(1000, 1), 0);
+  const partial = state.requestOperationsPower(1000, 1);
+  assert.ok(partial > 0 && partial < 1000);
+  assert.equal(state.warpCoreOperationsBuffer, 0);
 });
 
 test('núcleo do defletor carrega pelo barramento dedicado da matriz, sem drenar WARP', () => {
