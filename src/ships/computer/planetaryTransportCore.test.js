@@ -58,6 +58,30 @@ test('exige energia disponível e consome o barramento antes do transporte', () 
   assert.equal(core.getStatus().power.bus, 'OPERATIONS EPS');
 });
 
+test('permite transporte com reserva EPS armazenada mesmo quando o gerador está offline', () => {
+  const actor = { position: null };
+  let consumed = 0;
+  const core = createPlanetaryTransportCore({
+    resolveDestination: () => ({ position: { x: 1, y: 2, z: 3 } }),
+    moveActor: (target, resolved) => { target.position = resolved.position; return true; },
+    getActors: () => ({ character: actor }),
+    energyCost: 8,
+    getPowerStatus: () => ({
+      available: true,
+      energy: 12,
+      bus: 'OPERATIONS EPS',
+      generatorAvailable: false,
+      matrixEnabled: true
+    }),
+    consumePower: amount => { consumed += amount; return amount; }
+  });
+  core.registerDestination({ id: 'stored-eps', latitudeDeg: 0, longitudeDeg: 0 });
+  const result = core.teleport('stored-eps', { actor: 'character' });
+  assert.equal(result.ok, true);
+  assert.equal(consumed, 8);
+  assert.deepEqual(actor.position, { x: 1, y: 2, z: 3 });
+});
+
 test('bloqueia transporte sem energia sem mover o personagem', () => {
   let moved = false;
   const core = createPlanetaryTransportCore({
