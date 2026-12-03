@@ -185,3 +185,20 @@ test('Max analisa a telemetria do Ship Computer sem abrir uma conversa própria'
   assert.equal(ai.getConversationHistory().length, 0);
   assert.equal(ai.getDatabase().observations.at(-1).type, 'ship-computer-analysis');
 });
+
+test('núcleo do Max vincula o ator físico recebido pelo Runtime e libera a referência no shutdown', async () => {
+  const actor = {
+    getSnapshot: () => ({ health: 87, mode: 'on-foot', position: { x: 12, y: 4, z: -9 } })
+  };
+  const ai = createMaxCharacterAI();
+  await ai.initialize({ characterActor: actor });
+
+  assert.deepEqual(ai.snapshot().actor, {
+    health: 87, mode: 'on-foot', position: { x: 12, y: 4, z: -9 }
+  });
+  assert.deepEqual(ai.getBoundActorSnapshot(), ai.snapshot().actor);
+
+  await ai.shutdown();
+  assert.equal(ai.getBoundActorSnapshot(), null);
+  assert.equal(ai.snapshot().status, 'offline');
+});
