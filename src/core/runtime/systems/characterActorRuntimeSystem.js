@@ -62,7 +62,11 @@ export function createCharacterActorRuntimeSystem({
 
   function handleSelection(event) {
     const profile = event?.detail?.profile;
-    if (profile) activate(profile);
+    if (profile && !activate(profile)) {
+      // A seleção é cancelável: não confirme a troca se o ator solicitado
+      // não puder ser resolvido/ativado. O ator atual permanece em controle.
+      event?.preventDefault?.();
+    }
   }
 
   function shutdown() {
