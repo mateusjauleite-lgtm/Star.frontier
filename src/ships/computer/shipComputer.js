@@ -167,7 +167,7 @@ export function createShipComputer({
       const result = handler(payload, {
         shipId,
         terminalId,
-        operator: String(authority || 'onboard-ai').toUpperCase(),
+        operator: authority === 'onboard-ai' ? 'ALEXIA' : String(authority || 'onboard-ai').toUpperCase(),
         authority: authority || 'onboard-ai'
       });
       return { ok: true, result };
