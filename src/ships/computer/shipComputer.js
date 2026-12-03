@@ -223,11 +223,21 @@ export function createShipComputer({
       return { ok: false, reason: 'intelligence-consultation-unavailable' };
     }
     try {
-      const result = await source.provider.processMessage(String(query || ''), {
-        source: 'ship-computer-internal',
-        context: clone(context),
-        requireWakeWord: false
-      });
+      const telemetry = context.telemetry || {
+        ...getSnapshot(),
+        systems: [...systems.keys()].map(inspectTelemetry)
+      };
+      const result = typeof source.provider.analyzeShipComputer === 'function'
+        ? await source.provider.analyzeShipComputer({
+            query: String(query || ''),
+            telemetry: clone(telemetry)
+          })
+        : await source.provider.processMessage?.(String(query || ''), {
+            source: 'ship-computer-internal',
+            context: clone({ ...context, telemetry }),
+            requireWakeWord: false
+          });
+      if (!result) return { ok: false, reason: 'intelligence-consultation-unavailable' };
       return { ok: true, sourceId: source.id, result };
     } catch (error) {
       return { ok: false, reason: 'intelligence-consultation-failed', error: String(error?.message || error) };
