@@ -1271,10 +1271,13 @@ async function startGame() {
               shipVisual.attach(actor.group);
             }
           },
-          onDeactivate: actor => {
-            // A troca de controle não remove o ator do mundo; apenas interrompe
-            // a entrada de movimento do personagem que deixou de ser controlado.
+          onDeactivate: (actor, profile) => {
+            // Max e Alexia continuam presentes; outros perfis podem ser
+            // suspensos visualmente sem destruir seu ator nem sua sessão.
             actor.core?.setMovement?.(0, 0);
+            if (!['player-primary', 'alexia-crew'].includes(profile?.id) && actor.group) {
+              actor.group.visible = false;
+            }
           },
           onDispose: () => {
             playerCharacterActor?.dispose?.();
@@ -1287,9 +1290,6 @@ async function startGame() {
             // ou existência do personagem que ficou em segundo plano.
             if (alexiaCharacter?.group) alexiaCharacter.group.visible = true;
             if (playerCharacterModel?.group) playerCharacterModel.group.visible = true;
-            for (const otherActor of runtimeCharacterActors.values()) {
-              if (otherActor.group) otherActor.group.visible = true;
-            }
             if (actor.group) actor.group.visible = true;
             actor.core?.setMovement?.(0, 0);
             characterModel = actor.model || actor;
