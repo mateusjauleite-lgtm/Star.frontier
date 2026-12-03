@@ -33,8 +33,8 @@ export function createEnergyMatrixSystem(options = {}) {
   state.plasmaProducedTotal = nonNegative(state.plasmaProducedTotal);
   state.plasmaConsumedTotal = nonNegative(state.plasmaConsumedTotal);
   state.matrixDilithiumConsumedTotal = nonNegative(state.matrixDilithiumConsumedTotal);
-  state.energyMatrixGeneratedTotal = nonNegative(state.energyMatrixGeneratedTotal);
-  state.energyMatrixDeliveredTotal = nonNegative(state.energyMatrixDeliveredTotal);
+  state.energyMatrixGeneratedTotal = nonNegative(state.energyMatrixGeneratedTotal ?? state.warpCoreGeneratedTotal);
+  state.energyMatrixDeliveredTotal = nonNegative(state.energyMatrixDeliveredTotal ?? state.warpCoreDeliveredTotal);
   state.energyMatrixOverflowTotal = nonNegative(state.energyMatrixOverflowTotal);
   state.warpCoreMatrixEnabled = state.warpCoreMatrixEnabled !== false;
   state.warpCoreMatrixRegulation = clamp(state.warpCoreMatrixRegulation ?? 1, 0.1, 1);
