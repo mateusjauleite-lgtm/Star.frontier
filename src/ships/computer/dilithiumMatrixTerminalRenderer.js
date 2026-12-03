@@ -5,7 +5,7 @@ import './dilithium-matrix-terminal.css';
 const VIEWS = {
   overview: ['Matriz de dilítio', 'Estado operacional e reserva de plasma estabilizado.'],
   production: ['Produção e plasma', 'Conversão de dilítio refinado e balanço de plasma.'],
-  buses: ['Barramentos EPS', 'Capacidade, reserva e entrega por barramento.'],
+  buses: ['Barramentos EPS', 'Reservas independentes para cada classe de consumidor.'],
   consumption: ['Consumo e distribuição', 'Geração, entrega e utilização da energia disponível.'],
   branches: ['Ramificações do defletor', 'Consumo real dos cinco módulos alimentados pelo barramento Warp/Defletor.'],
   diagnostics: ['Diagnóstico e segurança', 'Intertravamentos, contenção e condições de operação.']
@@ -91,7 +91,7 @@ export function createDilithiumMatrixTerminalRenderer({ root } = {}) {
     txt('[data-matrix-deflector-capacity]', units(deflector.capacity));
     fill('[data-matrix-plasma-fill]', plasma.capacity ? plasma.amount / plasma.capacity : 0);
     fill('[data-matrix-deflector-fill]', deflector.fill);
-    for (const [key, bus] of Object.entries({ critical: buses.critical, operations: buses.operations, warp: buses.warp })) {
+    for (const [key, bus] of Object.entries({ critical: buses.critical, operations: buses.operations, warp: buses.warp, deflector: buses.deflector, shields: buses.shields, auxiliary: buses.auxiliary })) {
       txt('[data-matrix-bus-' + key + ']', units(bus?.energy));
       txt('[data-matrix-bus-' + key + '-capacity]', units(bus?.capacity));
       fill('[data-matrix-bus-' + key + '-fill]', bus?.fill);
@@ -112,7 +112,8 @@ export function createDilithiumMatrixTerminalRenderer({ root } = {}) {
     const regulation = layer.querySelector('[data-matrix-regulation]');
     if (regulation) { regulation.value = String(Math.round(number(matrix.regulation) * 100)); regulation.disabled = !opened || !data?.available; }
     const diag = layer.querySelector('[data-matrix-diagnostic]');
-    if (diag) diag.textContent = data?.warpDriveActive || ['entering', 'cruise', 'reducing', 'exiting'].includes(data?.warpTransition) ? 'INTERTRAVA ATIVO · DOBRA EM OPERAÇÃO' : matrix.online ? 'SEM BLOQUEIOS · MATRIZ OPERACIONAL' : 'VERIFIQUE NÚCLEO, CONTENÇÃO E RESERVA DE PLASMA';
+    const generationUnavailable = ['offline', 'containment-unstable', 'plasma-unavailable', 'dilithium-unavailable'].includes(p.phase);
+    if (diag) diag.textContent = data?.warpDriveActive || ['entering', 'cruise', 'reducing', 'exiting'].includes(data?.warpTransition) ? 'INTERTRAVA ATIVO · DOBRA EM OPERAÇÃO' : !matrix.online ? 'VERIFIQUE A REDE DE DISTRIBUIÇÃO EPS' : generationUnavailable ? 'DISTRIBUIÇÃO EPS ONLINE · GERAÇÃO DO NÚCLEO INDISPONÍVEL' : 'SEM BLOQUEIOS · MATRIZ OPERACIONAL';
     layer.querySelectorAll('[data-matrix-view]').forEach(button => {
       const selected = button.dataset.matrixView === view;
       button.classList.toggle('is-selected', selected);
