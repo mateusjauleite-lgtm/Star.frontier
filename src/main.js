@@ -1300,15 +1300,13 @@ async function startGame() {
             activeCharacterProfileId = profile.id;
             characterEquipment.setActiveProfile(profile);
             const session = profile.data?.session || null;
-            characterInWorldFrame = session
-              ? Boolean(session.inWorldFrame)
-              : (previousProfile ? (previousProfile.id === 'alexia-crew' ? false : characterInWorldFrame) : false);
-            characterWorldGrounded = session
-              ? Boolean(session.grounded ?? true)
-              : (previousProfile ? characterWorldGrounded : true);
+            // A sessão do personagem entrante é a única fonte de seu estado.
+            // Nunca herdar referencial, contato ou velocidade do ator anterior.
+            characterInWorldFrame = Boolean(session?.inWorldFrame);
+            characterWorldGrounded = Boolean(session?.grounded ?? true);
             if (session?.worldVelocity && [session.worldVelocity.x, session.worldVelocity.y, session.worldVelocity.z].every(Number.isFinite)) {
               characterWorldVelocity.set(session.worldVelocity.x, session.worldVelocity.y, session.worldVelocity.z);
-            } else if (!previousProfile || previousProfile.id === 'alexia-crew') {
+            } else {
               characterWorldVelocity.set(0, 0, 0);
             }
             if (!characterInWorldFrame && characterDeckFrame && actor.group.parent !== characterDeckFrame) {
