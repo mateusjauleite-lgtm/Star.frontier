@@ -1,6 +1,6 @@
-// Barramento elétrico gerado pelo núcleo de dobra e condicionado pela matriz de dilítio.
-// A matriz converte dilítio refinado da reserva compartilhada em plasma estabilizado.
-// O núcleo consome plasma para gerar EPS; os consumidores recebem energia pelos barramentos.
+// O núcleo consome plasma estabilizado e gera energia EPS.
+// No Runtime integrado, conversão e distribuição pertencem ao EnergyMatrixSystem;
+// o caminho local abaixo permanece como fallback de compatibilidade.
 const DEFAULTS = Object.freeze({
   criticalCapacity: 80,
   operationsCapacity: 50,
@@ -22,6 +22,7 @@ export function createWarpCorePowerSystem(options = {}) {
   const state = options.state || {};
   const config = { ...DEFAULTS, ...(options.config || {}) };
   const reactionSource = options.reactionSource || null;
+  const matrixSystem = options.matrixSystem || null;
   state.plasmaCapacity = positive(state.plasmaCapacity) || positive(config.plasmaCapacity) || 250;
   state.plasma = state.plasma === undefined ? (nonNegative(state.refinedDilithium) > EPSILON ? 100 : 0) : clamp(state.plasma, 0, state.plasmaCapacity);
   state.plasmaProducedTotal = nonNegative(state.plasmaProducedTotal);
@@ -59,13 +60,14 @@ export function createWarpCorePowerSystem(options = {}) {
     draw(amount, dt) { return draw(name, amount, dt); },
     snapshot() { return bufferSnapshot(name); }
   });
-  const powerBuses = Object.freeze({
+  const powerBuses = matrixSystem?.powerBuses || Object.freeze({
     critical: busFor('critical'),
     operations: busFor('operations'),
     warp: busFor('warp')
   });
 
   function draw(name, requestedValue, deltaValue, routeToNacelles = false) {
+    if (matrixSystem) return matrixSystem.draw(name, requestedValue, deltaValue, routeToNacelles);
     const requested = Math.max(0, finite(requestedValue));
     const dt = Math.max(0, finite(deltaValue));
     const matrixOnline = state.warpCoreEnabled && state.warpCoreContainmentStable &&
@@ -100,16 +102,18 @@ export function createWarpCorePowerSystem(options = {}) {
     nacelleDeliveryThisFrame.port = 0;
     nacelleDeliveryThisFrame.starboard = 0;
     state.warpCorePowerBusConnected = true;
-    state.requestWarpPower = (amount, delta = dt) => draw('warp', amount, delta, true);
-    state.requestOperationsPower = (amount, delta = dt) => draw('operations', amount, delta);
-    state.requestCriticalPower = (amount, delta = dt) => draw('critical', amount, delta);
+    if (!matrixSystem) {
+      state.requestWarpPower = (amount, delta = dt) => draw('warp', amount, delta, true);
+      state.requestOperationsPower = (amount, delta = dt) => draw('operations', amount, delta);
+      state.requestCriticalPower = (amount, delta = dt) => draw('critical', amount, delta);
+    }
     if (dt <= 0) { telemetry = snapshot(); state.warpCorePowerTelemetry = telemetry; return telemetry; }
 
     // A matriz converte dilítio refinado da Refinaria em plasma estabilizado.
     // O núcleo consome plasma e entrega energia EPS aos barramentos.
     const plasmaCapacity = positive(state.plasmaCapacity);
     const matrixCanProcess = Boolean(state.warpCoreEnabled && state.warpCoreContainmentStable && state.warpCoreMatrixEnabled);
-    if (matrixCanProcess && state.plasma < plasmaCapacity * 0.35 && nonNegative(state.refinedDilithium) > EPSILON) {
+    if (!matrixSystem && matrixCanProcess && state.plasma < plasmaCapacity * 0.35 && nonNegative(state.refinedDilithium) > EPSILON) {
       const converted = Math.min(nonNegative(state.refinedDilithium), positive(config.plasmaMatrixRate) * dt, plasmaCapacity - state.plasma);
       if (converted > 0) {
         state.refinedDilithium = Math.max(0, state.refinedDilithium - converted);
@@ -138,16 +142,20 @@ export function createWarpCorePowerSystem(options = {}) {
     const generated = outputPerSecond * dt;
 
     if (generated > 0) {
-      const shares = [
-        ['critical', clamp(config.criticalShare, 0, 1)],
-        ['operations', clamp(config.operationsShare, 0, 1)],
-        ['warp', clamp(config.warpShare, 0, 1)]
-      ];
-      const shareTotal = shares.reduce((sum, [, share]) => sum + share, 0) || 1;
-      for (const [name, share] of shares) {
-        const capacity = positive(config[name + 'Capacity']);
-        const portion = generated * share / shareTotal;
-        buffers[name] = Math.min(capacity, buffers[name] + portion);
+      if (matrixSystem) {
+        matrixSystem.receiveEnergy(generated);
+      } else {
+        const shares = [
+          ['critical', clamp(config.criticalShare, 0, 1)],
+          ['operations', clamp(config.operationsShare, 0, 1)],
+          ['warp', clamp(config.warpShare, 0, 1)]
+        ];
+        const shareTotal = shares.reduce((sum, [, share]) => sum + share, 0) || 1;
+        for (const [name, share] of shares) {
+          const capacity = positive(config[name + 'Capacity']);
+          const portion = generated * share / shareTotal;
+          buffers[name] = Math.min(capacity, buffers[name] + portion);
+        }
       }
       generatedThisFrame = generated;
       generatedTotal += generated;
@@ -159,17 +167,23 @@ export function createWarpCorePowerSystem(options = {}) {
       elapsed %= 5;
       persist();
     }
-    telemetry = snapshot({ matrixOnline, outputPerSecond });
+    telemetry = snapshot({ generationAvailable: matrixOnline, outputPerSecond });
     state.warpCorePowerTelemetry = telemetry;
     return telemetry;
   }
 
   function bufferSnapshot(name) {
+    if (matrixSystem) return matrixSystem.snapshot().buses[name] || Object.freeze({ energy: 0, capacity: 0, fill: 0 });
     const capacity = positive(config[name + 'Capacity']);
     return Object.freeze({ energy: buffers[name], capacity, fill: capacity ? buffers[name] / capacity : 0 });
   }
 
   function syncState() {
+    if (matrixSystem) {
+      state.warpCoreGeneratedTotal = generatedTotal;
+      state.warpCoreDeliveredTotal = matrixSystem.snapshot().deliveredTotal;
+      return;
+    }
     state.warpCoreCriticalBuffer = buffers.critical;
     state.warpCoreOperationsBuffer = buffers.operations;
     state.warpCoreWarpBuffer = buffers.warp;
@@ -178,37 +192,40 @@ export function createWarpCorePowerSystem(options = {}) {
   }
 
   function snapshot(overrides = {}) {
-    const matrixOnline = overrides.matrixOnline ?? Boolean(
+    const distribution = matrixSystem?.snapshot?.() || null;
+    const generationAvailable = overrides.generationAvailable ?? overrides.matrixOnline ?? Boolean(
       state.warpCoreEnabled && state.warpCoreContainmentStable &&
       state.warpCoreMatrixEnabled && nonNegative(state.plasma) > EPSILON
     );
+    const matrixOnline = distribution?.online ?? Boolean(state.warpCoreMatrixEnabled && state.warpCorePowerBusConnected);
     return Object.freeze({
       enabled: Boolean(state.warpCoreEnabled),
       phase: !state.warpCoreEnabled ? 'offline'
         : !state.warpCoreContainmentStable ? 'containment-unstable'
           : !state.warpCoreMatrixEnabled ? 'matrix-disabled'
-            : !matrixOnline ? (nonNegative(state.refinedDilithium) > EPSILON ? 'plasma-unavailable' : 'dilithium-unavailable')
+            : !generationAvailable ? (nonNegative(state.refinedDilithium) > EPSILON ? 'plasma-unavailable' : 'dilithium-unavailable')
               : (state.warpDriveButton || state.warpDriveActive ? 'warp-output' : 'idle'),
       containmentStable: Boolean(state.warpCoreContainmentStable),
       matrix: Object.freeze({
         enabled: Boolean(state.warpCoreMatrixEnabled),
         online: matrixOnline,
+        generationAvailable,
         regulation: clamp(state.warpCoreMatrixRegulation, 0, 1),
         dilithiumFeedstock: nonNegative(state.refinedDilithium),
         dilithiumConvertedTotal: nonNegative(state.matrixDilithiumConsumedTotal)
       }),
-      plasma: Object.freeze({ amount: nonNegative(state.plasma), capacity: positive(state.plasmaCapacity), producedTotal: nonNegative(state.plasmaProducedTotal), consumedTotal: nonNegative(state.plasmaConsumedTotal), consumptionRate: nonNegative(state.warpCorePlasmaConsumptionRate) }),
+      plasma: distribution?.plasma || Object.freeze({ amount: nonNegative(state.plasma), capacity: positive(state.plasmaCapacity), producedTotal: nonNegative(state.plasmaProducedTotal), consumedTotal: nonNegative(state.plasmaConsumedTotal), consumptionRate: nonNegative(state.warpCorePlasmaConsumptionRate) }),
       outputPerSecond: overrides.outputPerSecond ?? 0,
-      generatedThisFrame,
-      generatedTotal,
-      deliveredThisFrame: transferThisFrame,
-      deliveredTotal,
-      buses: Object.freeze({
+      generatedThisFrame: distribution?.generatedThisFrame ?? generatedThisFrame,
+      generatedTotal: distribution?.generatedTotal ?? generatedTotal,
+      deliveredThisFrame: distribution?.deliveredThisFrame ?? transferThisFrame,
+      deliveredTotal: distribution?.deliveredTotal ?? deliveredTotal,
+      buses: distribution?.buses || Object.freeze({
         critical: bufferSnapshot('critical'),
         operations: bufferSnapshot('operations'),
         warp: bufferSnapshot('warp')
       }),
-      nacelles: Object.freeze({
+      nacelles: distribution?.nacelles || Object.freeze({
         port: Object.freeze({
           available: Boolean(matrixOnline && buffers.warp > EPSILON),
           online: Boolean(matrixOnline && nacelleDeliveryThisFrame.port > EPSILON),
@@ -229,17 +246,24 @@ export function createWarpCorePowerSystem(options = {}) {
     return telemetry;
   }
   function setEnabled(value) { state.warpCoreEnabled = Boolean(value); return publishSnapshot(); }
-  function setMatrixEnabled(value) { state.warpCoreMatrixEnabled = Boolean(value); return publishSnapshot(); }
+  function setMatrixEnabled(value) {
+    if (matrixSystem) matrixSystem.setEnabled(value);
+    else state.warpCoreMatrixEnabled = Boolean(value);
+    return publishSnapshot();
+  }
   function setContainmentStable(value) { state.warpCoreContainmentStable = Boolean(value); return publishSnapshot(); }
   function setMatrixRegulation(value) {
-    state.warpCoreMatrixRegulation = clamp(value, 0, 1);
+    if (matrixSystem) matrixSystem.setRegulation(value);
+    else state.warpCoreMatrixRegulation = clamp(value, 0, 1);
     return publishSnapshot();
   }
   function initialize() {
     state.warpCorePowerBusConnected = true;
-    state.requestWarpPower = (amount, dt = 0) => draw('warp', amount, dt, true);
-    state.requestOperationsPower = (amount, dt = 0) => draw('operations', amount, dt);
-    state.requestCriticalPower = (amount, dt = 0) => draw('critical', amount, dt);
+    if (!matrixSystem) {
+      state.requestWarpPower = (amount, dt = 0) => draw('warp', amount, dt, true);
+      state.requestOperationsPower = (amount, dt = 0) => draw('operations', amount, dt);
+      state.requestCriticalPower = (amount, dt = 0) => draw('critical', amount, dt);
+    }
     telemetry = snapshot();
     state.warpCorePowerTelemetry = telemetry;
     return telemetry;
@@ -247,9 +271,11 @@ export function createWarpCorePowerSystem(options = {}) {
   function shutdown() {
     syncState();
     state.warpCorePowerBusConnected = false;
-    delete state.requestWarpPower;
-    delete state.requestOperationsPower;
-    delete state.requestCriticalPower;
+    if (!matrixSystem) {
+      delete state.requestWarpPower;
+      delete state.requestOperationsPower;
+      delete state.requestCriticalPower;
+    }
     state.warpCorePowerTelemetry = null;
     persist();
   }
@@ -257,7 +283,7 @@ export function createWarpCorePowerSystem(options = {}) {
 
   return Object.freeze({
     priority: 39,
-    powerBus: powerBuses.warp,
+    powerBus: matrixSystem?.powerBus || powerBuses.warp,
     powerBuses,
     initialize,
     update: systemUpdate,
