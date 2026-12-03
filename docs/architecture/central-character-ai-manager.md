@@ -114,6 +114,7 @@ O Ship Computer mantém um registro de fontes de inteligência por ID estável:
 - `max-character-core` aponta para o provedor independente de Max;
 - uma fonte já registrada não pode ser substituída silenciosamente por outra instância;
 - consultas internas são encaminhadas ao provedor selecionado, sem criar uma segunda interface de conversa;
+- Max expõe `analyzeShipComputer`, que recebe telemetria do computador, produz achados determinísticos e registra somente uma observação na memória própria, sem adicionar mensagens ao histórico de chat;
 - operações passam pelo mesmo controle de permissões por terminal/sistema e pela lista de comandos registrados, com a identidade da fonte registrada na autoridade da operação.
 
 A interface de chat e o reconhecimento de voz continuam pertencendo exclusivamente à IA de bordo da Alexia. O Max não recebe chat nem comandos de voz no AURORA OS por esta integração.
