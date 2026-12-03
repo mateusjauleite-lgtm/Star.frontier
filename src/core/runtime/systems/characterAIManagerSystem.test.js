@@ -169,3 +169,34 @@ test('encerrar e reinicializar o sistema mantém identidade do provedor', async 
   await system.initialize(context);
   assert.equal(manager.get('alexia-ai').status, 'online');
 });
+
+
+test('gerenciador conecta Max e Alexia ao Ship Computer como fontes independentes', async () => {
+  const { createShipComputer } = await import('../../../ships/computer/shipComputer.js');
+  const computer = createShipComputer();
+  computer.boot();
+  const onboardAI = computer.onboardAI;
+  const maxProvider = createMaxCharacterAI();
+  const alexiaProvider = createAlexiaAIProviderAdapter({ getExistingAI: () => onboardAI });
+  const manager = createCharacterAIManager();
+  const system = createCharacterAIManagerRuntimeSystem({
+    manager, maxProvider, alexiaProvider, shipComputer: computer
+  });
+  const context = { shipComputerAI: onboardAI };
+  const result = await system.initialize(context);
+
+  assert.deepEqual(result.connectedSources, ['max-character-core', 'alexia-ai']);
+  assert.deepEqual(computer.listIntelligenceSources().map(source => source.id), [
+    'max-character-core', 'alexia-ai'
+  ]);
+  const maxAnalysis = await computer.consultIntelligence({
+    sourceId: 'max-character-core',
+    query: 'Qual é sua identidade?'
+  });
+  assert.equal(maxAnalysis.ok, true);
+  assert.match(maxAnalysis.result.response.response, /Max/);
+  assert.equal(computer.onboardAI.snapshot().name, 'Alexia');
+
+  await system.shutdown(context);
+  assert.deepEqual(computer.listIntelligenceSources(), []);
+});
