@@ -59,6 +59,7 @@ import { createArtificialGravityField } from './ships/systems/artificialGravityF
 import { createShipShieldSystem } from './ships/systems/shieldSystem.js';
 import { createDilithiumRefinerySystem } from './ships/systems/dilithiumRefinerySystem.js';
 import { createWarpCorePowerSystem } from './ships/systems/warpCorePowerSystem.js';
+import { createEnergyMatrixSystem } from './ships/systems/energyMatrixSystem.js';
 import { createDilithiumMatrixTerminalController, DILITHIUM_MATRIX_TERMINAL_ID, DILITHIUM_MATRIX_DISPLAY_RADIUS, DILITHIUM_MATRIX_INTERACTION_RADIUS } from './ships/computer/dilithiumMatrixTerminalController.js';
 import { createDilithiumMatrixTerminalRenderer } from './ships/computer/dilithiumMatrixTerminalRenderer.js';
 import { DILITHIUM_MATRIX_INTERACTION_LOCAL_POSITION } from './ships/engineering/dilithiumMatrix.js';
@@ -76,7 +77,8 @@ import { createRuntimeMemoryManager } from './core/runtime/memory/memoryManager.
 const artificialGravityField = createArtificialGravityField();
 const shipShieldSystem = createShipShieldSystem(state);
 const dilithiumRefinerySystem = createDilithiumRefinerySystem(state, { getPlant: () => starshipInterior?.dilithiumPlant, persist: save });
-const warpCorePowerSystem = createWarpCorePowerSystem({ state, persist: save });
+const energyMatrixSystem = createEnergyMatrixSystem({ state, persist: save });
+const warpCorePowerSystem = createWarpCorePowerSystem({ state, persist: save, matrixSystem: energyMatrixSystem });
 
 registerTextInteractionGuard();
 
@@ -1361,6 +1363,7 @@ async function startGame() {
         matrixTerminal,
         refinery: dilithiumRefinerySystem,
         warpCore: warpCorePowerSystem,
+        energyMatrix: energyMatrixSystem,
         mining: miningRuntimeSystem,
         pauseMenu: {
           document,
