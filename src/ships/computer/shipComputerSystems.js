@@ -1,5 +1,6 @@
 import { WARP_STAGE_SPEEDS, WARP_DILITHIUM_CONSUMPTION } from '../flight/flightDynamics.js';
 import { RESOURCE_IDS } from '../../core/resources/resourceCatalog.js';
+import { ENERGY_IDS } from '../../core/resources/energyCatalog.js';
 import { DILITHIUM_MATRIX_TERMINAL_ID } from './dilithiumMatrixTerminalController.js';
 // Adaptadores entre o computador central e os sistemas reais da nave.
 // Ponte e Engenharia consultam e comandam a mesma fonte de estado.
@@ -111,8 +112,12 @@ export function registerShipComputerSystems(computer, { state, getShip, getShipY
         },
         teleport: (payload, context) => {
           if (context?.terminalId !== 'planetary-transport-console') return { ok: false, reason: 'transport-terminal-required' };
+          const actorId = String(payload?.actorId || payload?.actor || 'character');
+          if (!['character', 'player-primary', 'alexia-crew'].includes(actorId)) {
+            return { ok: false, reason: 'invalid-character-actor' };
+          }
           return planetaryTransportCore.teleport(payload?.destinationId, {
-            actor: 'character', altitudeOffsetMeters: payload?.altitudeOffsetMeters ?? 2.2
+            actor: actorId, altitudeOffsetMeters: payload?.altitudeOffsetMeters ?? 2.2
           });
         },
         returnToShip: (_payload, context) => {
@@ -124,12 +129,16 @@ export function registerShipComputerSystems(computer, { state, getShip, getShipY
           }
           const target = getShipTransporterPosition();
           if (!target?.position) return { ok: false, reason: 'ship-return-position-unavailable' };
+          const actorId = String(_payload?.actorId || _payload?.actor || 'character');
+          if (!['character', 'player-primary', 'alexia-crew'].includes(actorId)) {
+            return { ok: false, reason: 'invalid-character-actor' };
+          }
           return planetaryTransportCore.transferToPosition({
             id: 'ship-deck-2',
             name: 'Plataforma de transporte · Deck 2',
             position: target.position,
             normal: target.normal
-          }, { actor: 'character' });
+          }, { actor: actorId });
         }
       },
       getStatus: () => planetaryTransportCore.getStatus().state
@@ -184,6 +193,8 @@ export function registerShipComputerSystems(computer, { state, getShip, getShipY
         const propulsion = readPropulsion();
         if (!propulsion.available) return { available: false };
         const integrated = Boolean(state.warpCorePowerBusConnected);
+        const refinerySnapshot = refinerySystem?.snapshot?.() ?? { available: false, rawOre: 0, refinedBuffer: 0 };
+        const personalRawOre = readPersonalRawOre();
         const plasmaAmount = integrated ? Math.max(0, Number(state.plasma) || 0) : Math.max(0, Number(state.refinedDilithium) || 0);
         const deflectorSnapshot = deflectorRuntime?.snapshot?.() || null;
         const deflectorPower = deflectorSnapshot ? {
@@ -210,12 +221,15 @@ export function registerShipComputerSystems(computer, { state, getShip, getShipY
           available: true,
           deflectorPower,
           ...(!integrated ? { conventionalFuel: state.fuel, refinedDilithium: state.refinedDilithium } : {}),
-          personalRawDilithiumOre: readPersonalRawOre(),
+          personalRawDilithiumOre: personalRawOre,
+          rawMaterial: { resourceId: RESOURCE_IDS.DILITHIUM_ORE, personalInventory: personalRawOre, refineryStock: Math.max(0, Number(refinerySnapshot.rawOre) || 0) },
+          refinedMaterial: { resourceId: RESOURCE_IDS.REFINED_DILITHIUM, refineryBuffer: Math.max(0, Number(refinerySnapshot.refinedBuffer) || 0), matrixFeedstock: Math.max(0, Number(state.refinedDilithium) || 0) },
           matrixDilithiumFeedstock: Math.max(0, Number(state.refinedDilithium) || 0),
-          plasma: { amount: plasmaAmount, capacity: integrated ? Math.max(0, Number(state.plasmaCapacity) || 0) : Number(refinerySystem?.snapshot?.().coreCapacity) || 250, consumedTotal: integrated ? Math.max(0, Number(state.plasmaConsumedTotal) || 0) : Math.max(0, Number(state.warpDilithiumConsumedTotal) || 0), consumptionRate: integrated ? Math.max(0, Number(state.warpCorePlasmaConsumptionRate) || 0) : state.warpDriveActive ? (WARP_DILITHIUM_CONSUMPTION[Number(state.warpCurrentStage) || 0] || 0) : 0 },
+          plasma: { resourceId: integrated ? ENERGY_IDS.STABILIZED_PLASMA : RESOURCE_IDS.REFINED_DILITHIUM, amount: plasmaAmount, capacity: integrated ? Math.max(0, Number(state.plasmaCapacity) || 0) : Number(refinerySystem?.snapshot?.().coreCapacity) || 250, consumedTotal: integrated ? Math.max(0, Number(state.plasmaConsumedTotal) || 0) : Math.max(0, Number(state.warpDilithiumConsumedTotal) || 0), consumptionRate: integrated ? Math.max(0, Number(state.warpCorePlasmaConsumptionRate) || 0) : state.warpDriveActive ? (WARP_DILITHIUM_CONSUMPTION[Number(state.warpCurrentStage) || 0] || 0) : 0 },
           warpCorePower: state.warpCorePowerTelemetry || null,
+          distributedEnergy: integrated ? { resourceId: ENERGY_IDS.EPS, buses: state.warpCorePowerTelemetry?.buses || {} } : null,
           warpCore: {
-            resourceId: integrated ? 'resource.plasma' : RESOURCE_IDS.REFINED_DILITHIUM,
+            resourceId: integrated ? ENERGY_IDS.STABILIZED_PLASMA : RESOURCE_IDS.REFINED_DILITHIUM,
             reserve: plasmaAmount,
             capacity: integrated ? Math.max(0, Number(state.plasmaCapacity) || 0) : Number(refinerySystem?.snapshot?.().coreCapacity) || 250,
             active: Boolean(state.warpDriveActive),
@@ -225,7 +239,7 @@ export function registerShipComputerSystems(computer, { state, getShip, getShipY
             conventionalThrottleActive: Boolean(state.throttle),
             conventionalFuelConsumptionRate: state.throttle && Number(state.fuel) > 0 ? 0.28 : 0
           },
-          refinery: refinerySystem?.snapshot?.() ?? { available: false },
+          refinery: refinerySnapshot,
           shields: shieldSystem?.snapshot?.() ?? { shield: state.shield, enabled: state.shieldEnabled !== false },
           shieldEnabled: state.shieldEnabled !== false,
           hull: state.hull,
@@ -238,8 +252,9 @@ export function registerShipComputerSystems(computer, { state, getShip, getShipY
       transferRefinedDilithium: (payload, context) => {
         if (context?.terminalId !== 'ship-management-terminal') return { accepted: false, reason: 'management-terminal-required' };
         if (!readShip()) return { accepted: false, reason: 'ship-unavailable' };
-        if (typeof refinerySystem?.transferToCore !== 'function') return { accepted: false, reason: 'refinery-transfer-unavailable' };
-        return refinerySystem.transferToCore(payload?.amount);
+        const transfer = refinerySystem?.transferToMatrixFeedstock || refinerySystem?.transferToCore;
+        if (typeof transfer !== 'function') return { accepted: false, reason: 'refinery-transfer-unavailable' };
+        return transfer(payload?.amount);
       }
     },
     getStatus: () => readShip() ? 'monitoring' : 'standby'
