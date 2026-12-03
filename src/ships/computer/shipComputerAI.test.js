@@ -302,3 +302,71 @@ test('Alexia consulta o estado do próprio corpo e respeita o controle manual do
   assert.equal(movement.intent, 'crew-move-paused');
   assert.equal(movement.result.reason, 'player-control-active');
 });
+
+
+test('Ship Computer integra Max como fonte independente de análise e respeita permissões operacionais', async () => {
+  const computer = createShipComputer();
+  let executed = 0;
+  computer.registerSystem('power', {
+    commands: {
+      status: () => ({ reserve: 72 }),
+      rebalance: () => { executed += 1; return { accepted: true }; }
+    },
+    getStatus: () => 'online'
+  });
+  computer.registerTerminal({ id: 'engineering-console', systems: ['power'] });
+  computer.boot();
+
+  const maxProvider = {
+    getStatus: () => 'online',
+    processMessage: async (query, options) => ({
+      ok: true,
+      response: 'Max analisou: ' + query,
+      source: options.source
+    })
+  };
+  assert.equal(computer.registerIntelligenceSource({
+    id: 'max-character-core', name: 'Max', role: 'player-ai', provider: maxProvider
+  }).accepted, true);
+  assert.equal(computer.registerIntelligenceSource({
+    id: 'max-character-core', name: 'Max', role: 'player-ai', provider: {}
+  }).reason, 'intelligence-source-already-registered');
+  assert.deepEqual(computer.listIntelligenceSources(), [
+    { id: 'max-character-core', name: 'Max', role: 'player-ai', status: 'online' }
+  ]);
+
+  const analysis = await computer.consultIntelligence({
+    sourceId: 'max-character-core',
+    query: 'Analise a reserva de energia',
+    context: { telemetry: { reserve: 72 } }
+  });
+  assert.equal(analysis.ok, true);
+  assert.equal(analysis.result.response, 'Max analisou: Analise a reserva de energia');
+  assert.equal(analysis.result.source, 'ship-computer-internal');
+
+  const denied = computer.dispatchIntelligenceOperation({
+    sourceId: 'max-character-core',
+    terminalId: 'engineering-console',
+    systemId: 'power',
+    command: 'rebalance'
+  });
+  assert.equal(denied.reason, 'ai-permission-denied');
+  assert.equal(executed, 0);
+
+  computer.grantAIPermission({
+    terminalId: 'engineering-console',
+    systemId: 'power',
+    commands: ['rebalance']
+  });
+  const allowed = computer.dispatchIntelligenceOperation({
+    sourceId: 'max-character-core',
+    terminalId: 'engineering-console',
+    systemId: 'power',
+    command: 'rebalance'
+  });
+  assert.equal(allowed.ok, true);
+  assert.equal(allowed.result.accepted, true);
+  assert.equal(executed, 1);
+  assert.equal(computer.unregisterIntelligenceSource('max-character-core', maxProvider), true);
+  assert.deepEqual(computer.listIntelligenceSources(), []);
+});
