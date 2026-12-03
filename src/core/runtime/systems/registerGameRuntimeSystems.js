@@ -15,6 +15,7 @@ import { createOrbitalPhysicsRuntimeSystem } from './orbitalPhysicsSystem.js';
 import { createGameplayRuntimeSystem } from './gameplaySystem.js';
 import { createDeflectorRuntimeSystem } from '../../../ships/systems/deflectorRuntimeSystem.js';
 import { createWarpCorePowerSystem } from '../../../ships/systems/warpCorePowerSystem.js';
+import { createEnergyMatrixSystem } from '../../../ships/systems/energyMatrixSystem.js';
 import { createDilithiumRefineryRuntimeSystem } from '../../../ships/systems/dilithiumRefinerySystem.js';
 import { createRefineryTerminalRuntimeSystem } from '../../../ships/computer/refineryTerminalController.js';
 import { createDeflectorTerminalRuntimeSystem } from '../../../ships/computer/deflectorTerminalController.js';
@@ -51,6 +52,7 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
     gameplay,
     audioManager,
     warpCore: suppliedWarpCore,
+    energyMatrix: suppliedEnergyMatrix = null,
     deflector: suppliedDeflector,
     readDeflectorInputs = () => ({}),
     onDeflectorCreated = () => {},
@@ -61,9 +63,10 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
     characterAIManager: suppliedCharacterAIManager = null,
     maxAIProvider = null
   } = dependencies;
-  const warpCore = suppliedWarpCore || createWarpCorePowerSystem({ state, persist: saveState });
+  const energyMatrix = suppliedEnergyMatrix || createEnergyMatrixSystem({ state, persist: saveState });
+  const warpCore = suppliedWarpCore || createWarpCorePowerSystem({ state, persist: saveState, matrixSystem: energyMatrix });
   const deflector = suppliedDeflector || createDeflectorRuntimeSystem({
-    state, persist: saveState, powerBus: warpCore.powerBus, readInputs: readDeflectorInputs
+    state, persist: saveState, powerBus: energyMatrix.powerBuses.deflector, readInputs: readDeflectorInputs
   });
   onDeflectorCreated(deflector);
 
@@ -91,7 +94,8 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
     runtime.registerSystem('character-ai-manager', createCharacterAIManagerRuntimeSystem({
       manager: characterAIManager,
       maxProvider: maxAIProvider,
-      alexiaProvider: alexiaAIProvider
+      alexiaProvider: alexiaAIProvider,
+      shipComputer
     }));
   }
   runtime.registerSystem('alexia-crew', createAlexiaCrewRuntimeSystem({
@@ -108,6 +112,7 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
   if (matrixTerminal) runtime.registerSystem('dilithium-matrix-terminal', createDilithiumMatrixTerminalRuntimeSystem(matrixTerminal));
   if (mining) runtime.registerSystem('mining', mining);
   if (pauseMenu) runtime.registerSystem('pause-menu', createPauseMenuRuntimeSystem({ ...pauseMenu, runtime }));
+  if (energyMatrix) runtime.registerSystem('energy-matrix', energyMatrix);
   if (warpCore) runtime.registerSystem('warp-core-power', warpCore);
   if (memoryManager) runtime.registerSystem('memory-manager', memoryManager);
   if (cameraRuntime) runtime.registerSystem('camera-runtime', cameraRuntime);
