@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {
   createShipLandingAutopilot,
   LANDING_BRAKING_ACCELERATION_MPS2,
-  LANDING_MAX_APPROACH_SPEED_MPS
+  LANDING_MAX_APPROACH_SPEED_MPS,
+  applyLandingBrakingEnvelope
 } from './landingAutopilot.js';
 
 function createFixture() {
@@ -61,4 +62,28 @@ test('landing autopilot reduces descent speed as it enters the flare', () => {
   assert.ok(fixture.received().maximumDescentSpeed < 40);
   fixture.sample(2);
   assert.equal(fixture.received().maximumDescentSpeed, 1.5);
+});
+
+test('landing autopilot commands counter-thrust instead of disengaging outside the braking envelope', () => {
+  const guidance = {
+    altitudeMeters: 2000,
+    desiredVelocityMetersPerSecond: [0, -300, 0],
+    phase: 'approach'
+  };
+  const result = applyLandingBrakingEnvelope(guidance, [0, -300, 0]);
+  assert.equal(result.safe, false);
+  assert.equal(result.requiredBrakingDistanceMeters, 2502);
+  assert.deepEqual(result.guidance.desiredVelocityMetersPerSecond, [0, 0, 0]);
+  assert.equal(result.guidance.phase, 'braking');
+});
+
+test('landing autopilot leaves guidance unchanged inside the braking envelope', () => {
+  const guidance = {
+    altitudeMeters: 3000,
+    desiredVelocityMetersPerSecond: [1, -100, 2],
+    phase: 'approach'
+  };
+  const result = applyLandingBrakingEnvelope(guidance, [0, -100, 0]);
+  assert.equal(result.safe, true);
+  assert.equal(result.guidance, guidance);
 });
