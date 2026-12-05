@@ -29,7 +29,7 @@ jobs:
           mapfile -t artifacts < <(
             gh api --paginate "/repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" \
               --jq '.artifacts[] | select(.name == "star-frontier-debug-apk" and .expired == false) | [.id, .created_at, .size_in_bytes] | @tsv' \
-              | sort -t $'\\t' -k2,2r
+              | sort -t $'\t' -k2,2r
           )
 
           total="${#artifacts[@]}"
@@ -44,8 +44,8 @@ jobs:
 
           echo "Prévia dos artefatos que seriam excluídos:"
           for ((i=keep; i<total; i++)); do
-            IFS=$'\\t' read -r artifact_id created_at size_bytes <<< "${artifacts[i]}"
-            printf 'ID=%s | criado=%s | tamanho=%s bytes\\n' "$artifact_id" "$created_at" "$size_bytes"
+            IFS=$'\t' read -r artifact_id created_at size_bytes <<< "${artifacts[i]}"
+            printf 'ID=%s | criado=%s | tamanho=%s bytes\n' "$artifact_id" "$created_at" "$size_bytes"
           done
 
           if [[ "$CONFIRM_DELETE" != "true" ]]; then
@@ -55,7 +55,7 @@ jobs:
 
           deleted=0
           for ((i=keep; i<total; i++)); do
-            IFS=$'\\t' read -r artifact_id created_at size_bytes <<< "${artifacts[i]}"
+            IFS=$'\t' read -r artifact_id created_at size_bytes <<< "${artifacts[i]}"
             echo "Excluindo somente o artefato APK ID ${artifact_id} (${created_at})..."
             gh api --method DELETE "/repos/${GITHUB_REPOSITORY}/actions/artifacts/${artifact_id}"
             ((deleted+=1))
