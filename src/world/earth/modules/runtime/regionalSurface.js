@@ -99,16 +99,16 @@ export function calculateEarthTileScreenSpaceError(node, cameraLocalPosition, ra
   cameraFovDeg = 75,
   cameraViewportHeight = 1080,
   segments = 32,
-  sourceResolutionMeters = 4.5
+  sourceResolutionUnits = 4.5
 } = {}) {
   if (!node || !cameraLocalPosition?.isVector3 || !Number.isFinite(radius) || radius <= 0 ||
       !Number.isFinite(cameraViewportHeight) || cameraViewportHeight <= 0 ||
       !Number.isFinite(segments) || segments < 2 ||
-      !Number.isFinite(sourceResolutionMeters) || sourceResolutionMeters <= 0) return Infinity;
+      !Number.isFinite(sourceResolutionUnits) || sourceResolutionUnits <= 0) return Infinity;
   const center = earthQuadtreeNodeCenter(node).multiplyScalar(radius);
   const distance = Math.max(1, cameraLocalPosition.distanceTo(center));
   const tileWidth = (2 * radius) / (2 ** node.level);
-  const geometricError = Math.max(sourceResolutionMeters * 0.5, tileWidth / (2 * segments));
+  const geometricError = Math.max(sourceResolutionUnits * 0.5, tileWidth / (2 * segments));
   const focalPixels = cameraViewportHeight / (
     2 * Math.tan(THREE.MathUtils.degToRad(THREE.MathUtils.clamp(cameraFovDeg, 10, 150)) * 0.5)
   );
@@ -119,12 +119,12 @@ export function targetEarthQuadtreeLevel(altitude, radius, maxLevel, {
   cameraFovDeg = 75,
   cameraViewportHeight = 1080,
   segments = 32,
-  sourceResolutionMeters = 4.5,
+  sourceResolutionUnits = 4.5,
   maximumScreenSpaceError = 12
 } = {}) {
   if (![altitude, radius, maxLevel, cameraFovDeg, cameraViewportHeight,
-    segments, sourceResolutionMeters, maximumScreenSpaceError].every(Number.isFinite) ||
-    radius <= 0 || maxLevel < 0 || segments < 2 || sourceResolutionMeters <= 0 ||
+    segments, sourceResolutionUnits, maximumScreenSpaceError].every(Number.isFinite) ||
+    radius <= 0 || maxLevel < 0 || segments < 2 || sourceResolutionUnits <= 0 ||
     maximumScreenSpaceError <= 0) return 0;
   const distance = Math.max(1, Math.max(0, altitude));
   const focalPixels = cameraViewportHeight / (
@@ -132,7 +132,7 @@ export function targetEarthQuadtreeLevel(altitude, radius, maxLevel, {
   );
   for (let level = 0; level <= maxLevel; level++) {
     const tileWidth = (2 * radius) / (2 ** level);
-    const geometricError = Math.max(sourceResolutionMeters * 0.5, tileWidth / (2 * segments));
+    const geometricError = Math.max(sourceResolutionUnits * 0.5, tileWidth / (2 * segments));
     if (geometricError * focalPixels / distance <= maximumScreenSpaceError) return level;
   }
   return maxLevel;
@@ -146,7 +146,7 @@ export function selectEarthQuadtreeTiles(cameraLocalPosition, radius, {
   cameraAspect = 1,
   cameraViewportHeight = 1080,
   segments = 32,
-  sourceResolutionMeters = 4.5,
+  sourceResolutionUnits = 4.5,
   maximumScreenSpaceError = 12
 } = {}) {
   if (!cameraLocalPosition?.isVector3 || !Number.isFinite(radius) || radius <= 0) return [];
@@ -160,7 +160,7 @@ export function selectEarthQuadtreeTiles(cameraLocalPosition, radius, {
   const horizonDistance = Math.max(distance, radius + Math.max(1, radius * 1e-7));
   const horizonAngle = Math.acos(THREE.MathUtils.clamp(radius / horizonDistance, -1, 1));
   const targetLevel = targetEarthQuadtreeLevel(altitude, radius, maxLevel, {
-    cameraFovDeg, cameraViewportHeight, segments, sourceResolutionMeters, maximumScreenSpaceError
+    cameraFovDeg, cameraViewportHeight, segments, sourceResolutionUnits, maximumScreenSpaceError
   });
   const forward = cameraForwardLocal?.isVector3
     ? cameraForwardLocal.clone().normalize()
@@ -540,7 +540,7 @@ export function createEarthRegionalSurfaceRuntime({
       cameraFovDeg: 75,
       cameraViewportHeight: 1080,
       segments,
-      sourceResolutionMeters: sourceResolutionUnits,
+      sourceResolutionUnits,
       maximumScreenSpaceError
     });
     const node = getEarthQuadtreeNodeForDirection(direction, level);
@@ -627,7 +627,7 @@ export function createEarthRegionalSurfaceRuntime({
           cameraAspect,
           cameraViewportHeight,
           segments,
-          sourceResolutionMeters: sourceResolutionUnits,
+          sourceResolutionUnits,
           maximumScreenSpaceError
         })
         : [];
@@ -639,7 +639,7 @@ export function createEarthRegionalSurfaceRuntime({
           maxTiles,
           cameraViewportHeight,
           segments,
-          sourceResolutionMeters,
+          sourceResolutionUnits,
           maximumScreenSpaceError
         });
       }
