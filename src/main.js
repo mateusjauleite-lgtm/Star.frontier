@@ -855,6 +855,7 @@ let renderer;
 let ship;
 let stars;
 let earthSystem;
+let earthTextureWarningShown = false;
 let earthTerrainReferenceCore = null;
 let earthReferenceFrames = null;
 let lastEarthSurfaceRotationY = null;
@@ -3473,6 +3474,16 @@ function exitPilotMode({ disconnectTerminal = true, shutdownWarp = false } = {})
 
 function updateCamera() {
   if (!camera || !ship || !shipVisual) return;
+  if (!earthTextureWarningShown) {
+    const surfaceVisual = earthSystem?.getSurfaceVisualStatus?.();
+    if (surfaceVisual?.state === 'fallback') {
+      toast('A imagem global da Terra não carregou. O terreno pode aparecer sem textura; verifique a conexão e envie este aviso no teste.');
+      earthTextureWarningShown = true;
+    } else if (surfaceVisual?.regionalColorState === 'fallback') {
+      toast('A imagem regional da Terra não carregou. O mapa global continuará como referência visual.');
+      earthTextureWarningShown = true;
+    }
+  }
   camera.up.set(0, 1, 0);
   const zoomNow = globalThis.performance?.now?.() ?? Date.now();
   const zoomPrevious = camera.userData.cameraZoomLastAt ?? zoomNow - 16.67;
