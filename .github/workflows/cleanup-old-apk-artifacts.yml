@@ -38,7 +38,7 @@ jobs:
           mapfile -t artifacts < <(
             gh api --paginate "/repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" \
               --jq '.artifacts[] | select(.name == "star-frontier-debug-apk" and .expired == false) | [.id, .created_at, .size_in_bytes, .workflow_run.id] | @tsv' \
-              | sort -t $'\\t' -k2,2r
+              | sort -t $'\t' -k2,2r
           )
 
           keep=2
@@ -49,9 +49,9 @@ jobs:
           echo "Artefatos encontrados: ${#artifacts[@]}"
 
           for artifact in "${artifacts[@]}"; do
-            IFS=$'\\t' read -r artifact_id created_at size_bytes run_id <<< "$artifact"
+            IFS=$'\t' read -r artifact_id created_at size_bytes run_id <<< "$artifact"
             run_state="$(gh api "/repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}" --jq '[.status, (.conclusion // "")] | @tsv')"
-            IFS=$'\\t' read -r run_status run_conclusion <<< "$run_state"
+            IFS=$'\t' read -r run_status run_conclusion <<< "$run_state"
 
             if [[ "$run_status" != "completed" ]]; then
               pending_details+=("ID=$artifact_id | execução=$run_status | criado=$created_at")
