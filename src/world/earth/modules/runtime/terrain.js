@@ -83,7 +83,7 @@ export function createTerrainRuntime({ options, layers }) {
   let heightScale = 1;
   let disposed = false;
   let regionalDemProvider = null;
-  let regionalDemZoom = options.regionalDemZoom ?? 12;
+  let regionalDemZoom = options.regionalDemZoom ?? 15;
   let regionalSurfaceRuntime = null;
   const highResolutionPatches = new Set();
   let activeHighResolutionPatch = null;
@@ -447,7 +447,7 @@ export function createTerrainRuntime({ options, layers }) {
       // Regional cube-sphere tiles replace the former single local high-res
       // patch as the scalable near-player surface. The global ETOPO grid remains
       // the fallback and the authoritative base for the collision sampler.
-      regionalDemZoom = options.regionalDemZoom ?? 12;
+      regionalDemZoom = options.regionalDemZoom ?? 15;
       regionalDemProvider = createTerrariumElevationProvider({
         urlTemplate: options.regionalDemUrlTemplate ??
           'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png',
@@ -461,10 +461,15 @@ export function createTerrainRuntime({ options, layers }) {
           zoom: regionalDemZoom
         }),
         elevationMetersToUnits: meters => physicalScale.metersToRenderUnits(meters) * exaggeration,
-        maxLevel: options.regionalSurfaceMaxLevel ?? 12,
+        maxLevel: options.regionalSurfaceMaxLevel ?? 17,
         maxTiles: options.regionalSurfaceMaxTiles ?? 48,
-        segments: options.regionalSurfaceSegments ?? 24,
-        buildPerUpdate: 2
+        segments: options.regionalSurfaceSegments ?? 32,
+        buildPerUpdate: 2,
+        demZoom: regionalDemZoom,
+        maximumScreenSpaceError: options.regionalSurfaceMaximumScreenSpaceError ?? 12,
+        demActivationAltitudeUnits: physicalScale.metersToRenderUnits(
+          options.regionalDemActivationAltitudeMeters ?? 2500
+        )
       });
       layers.terrain.regionalSurface = regionalSurfaceRuntime.getStatus();
       layers.terrain.regionalDem = regionalDemProvider.getStatus();
