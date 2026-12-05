@@ -330,7 +330,8 @@ export function createEarthRegionalSurfaceRuntime({
   buildPerUpdate = 1,
   demZoom = 15,
   maximumScreenSpaceError = 12,
-  demActivationAltitudeUnits = 2500
+  demActivationAltitudeUnits = 2500,
+  metersToRenderUnits = value => value
 } = {}) {
   const active = new Map();
   const tileBuilds = new Map();
@@ -534,11 +535,12 @@ export function createEarthRegionalSurfaceRuntime({
       Math.cos(latitude) * Math.sin(longitude)
     );
     const sourceResolutionMeters = estimateEarthTileSourceResolutionMeters(latitudeDeg, demZoom) ?? 4.5;
+    const sourceResolutionUnits = metersToRenderUnits(sourceResolutionMeters);
     const level = targetEarthQuadtreeLevel(altitudeUnits, radius, maxLevel, {
       cameraFovDeg: 75,
       cameraViewportHeight: 1080,
       segments,
-      sourceResolutionMeters,
+      sourceResolutionMeters: sourceResolutionUnits,
       maximumScreenSpaceError
     });
     const node = getEarthQuadtreeNodeForDirection(direction, level);
@@ -597,6 +599,7 @@ export function createEarthRegionalSurfaceRuntime({
       const sourceResolutionMeters = estimateEarthTileSourceResolutionMeters(
         cameraGeographic?.latitudeDeg ?? 0, demZoom
       ) ?? 4.5;
+      const sourceResolutionUnits = metersToRenderUnits(sourceResolutionMeters);
       const positionThreshold = Math.max(0.5, radius * 1e-6);
       const directionThreshold = Math.cos(THREE.MathUtils.degToRad(2));
       const positionChanged = !lastCameraLocalPosition ||
@@ -624,7 +627,7 @@ export function createEarthRegionalSurfaceRuntime({
           cameraAspect,
           cameraViewportHeight,
           segments,
-          sourceResolutionMeters,
+          sourceResolutionMeters: sourceResolutionUnits,
           maximumScreenSpaceError
         })
         : [];
