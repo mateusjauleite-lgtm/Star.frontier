@@ -4,6 +4,9 @@ import * as THREE from 'three';
 import {
   earthCubeFaceDirection,
   earthLongitudeToSphereUv,
+  estimateEarthTileSourceResolutionMeters,
+  calculateEarthTileScreenSpaceError,
+  targetEarthQuadtreeLevel,
   earthDirectionToLatLon,
   createEarthQuadtreeNode,
   getEarthQuadtreeChildren,
@@ -350,4 +353,48 @@ test('reselects visible regional tiles immediately after a meaningful camera tur
   runtime.dispose();
   surface.geometry.dispose();
   surface.material.dispose();
+});
+
+
+test('regional terrain LOD follows projected screen-space error and camera distance', () => {
+  const radius = 6_371_008.8;
+  const nearCamera = new THREE.Vector3(0, 0, radius + 150);
+  const farCamera = new THREE.Vector3(0, 0, radius + 50_000);
+  const node = getEarthQuadtreeNodeForDirection(new THREE.Vector3(0, 0, 1), 12);
+  const nearError = calculateEarthTileScreenSpaceError(node, nearCamera, radius, {
+    cameraViewportHeight: 1080,
+    sourceResolutionMeters: 4.5
+  });
+  const farError = calculateEarthTileScreenSpaceError(node, farCamera, radius, {
+    cameraViewportHeight: 1080,
+    sourceResolutionMeters: 4.5
+  });
+  assert.ok(nearError > farError);
+  assert.ok(nearError > 12);
+});
+
+test('screen-space LOD refines close approach more than high-altitude observation', () => {
+  const radius = 6_371_008.8;
+  const nearLevel = targetEarthQuadtreeLevel(150, radius, 17, {
+    cameraViewportHeight: 1080,
+    segments: 32,
+    sourceResolutionMeters: 4.5,
+    maximumScreenSpaceError: 12
+  });
+  const farLevel = targetEarthQuadtreeLevel(50_000, radius, 17, {
+    cameraViewportHeight: 1080,
+    segments: 32,
+    sourceResolutionMeters: 4.5,
+    maximumScreenSpaceError: 12
+  });
+  assert.equal(nearLevel, 17);
+  assert.ok(farLevel < nearLevel);
+});
+
+test('Terrarium source resolution is latitude-aware and bounded', () => {
+  const equator = estimateEarthTileSourceResolutionMeters(0, 15);
+  const jau = estimateEarthTileSourceResolutionMeters(-22.2964, 15);
+  assert.ok(equator > jau);
+  assert.ok(jau > 4 && jau < 5);
+  assert.equal(estimateEarthTileSourceResolutionMeters(0, 16) < equator, true);
 });
