@@ -8,10 +8,19 @@ on:
         required: true
         type: boolean
         default: false
+  workflow_run:
+    workflows:
+      - Build Star Frontier Android APK
+    types:
+      - completed
 
 permissions:
   actions: write
   contents: read
+
+concurrency:
+  group: cleanup-star-frontier-apk-artifacts
+  cancel-in-progress: false
 
 jobs:
   cleanup-apk-artifacts:
@@ -20,7 +29,7 @@ jobs:
       - name: Manter os 2 APKs mais recentes de compilações bem-sucedidas
         env:
           GH_TOKEN: ${{ github.token }}
-          CONFIRM_DELETE: ${{ inputs.confirm_delete }}
+          CONFIRM_DELETE: ${{ github.event_name == 'workflow_run' || inputs.confirm_delete }}
         shell: bash
         run: |
           set -euo pipefail
@@ -76,4 +85,4 @@ jobs:
             ((deleted+=1))
           done
 
-          echo "::notice::Limpeza concluída. $deleted artefatos excluídos. Foram preservados até os 2 APKs mais recentes de execuções concluídas com sucesso; execuções ainda em andamento foram mantidas."
+          echo "::notice::Limpeza automática concluída. $deleted artefatos excluídos. Foram preservados até os 2 APKs mais recentes de execuções concluídas com sucesso; execuções ainda em andamento foram mantidas."
