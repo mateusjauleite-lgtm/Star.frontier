@@ -7,6 +7,9 @@ export function registerAimControls({ document, THREE, state, getCameraInput = (
   let stickPointer = null;
   let previousTouchX = 0;
   let previousTouchY = 0;
+  const areaPointers = new Map();
+  let pinchStartDistance = 0;
+  let pinchStartZoom = 1;
 
   const releaseCapture = (element, pointerId) => {
     if (pointerId === null || pointerId === undefined) return;
@@ -14,19 +17,47 @@ export function registerAimControls({ document, THREE, state, getCameraInput = (
       if (element?.hasPointerCapture?.(pointerId)) element.releasePointerCapture(pointerId);
     } catch {}
   };
+  const pointerDistance = () => {
+    const points = [...areaPointers.values()];
+    return points.length < 2 ? 0 : Math.hypot(
+      points[0].x - points[1].x,
+      points[0].y - points[1].y
+    );
+  };
+  const applyZoom = value => {
+    const cameraInput = getCameraInput?.();
+    if (cameraInput?.setZoom) return cameraInput.setZoom(value);
+    state.cameraZoom = THREE.MathUtils.clamp(value, 0.6, 4);
+    return true;
+  };
 
   if (aimArea) {
     aimArea.addEventListener('pointerdown', event => {
-      if (!enabled || event.target.closest('#aim-stick') || aimPointer !== null) return;
+      if (!enabled || event.target.closest('#aim-stick') || areaPointers.has(event.pointerId) ||
+          areaPointers.size >= 2) return;
       event.preventDefault();
-      aimPointer = event.pointerId;
-      previousTouchX = event.clientX;
-      previousTouchY = event.clientY;
-      try { aimArea.setPointerCapture(aimPointer); } catch {}
+      areaPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      try { aimArea.setPointerCapture(event.pointerId); } catch {}
+      if (areaPointers.size === 1) {
+        aimPointer = event.pointerId;
+        previousTouchX = event.clientX;
+        previousTouchY = event.clientY;
+      } else {
+        aimPointer = null;
+        pinchStartDistance = Math.max(1, pointerDistance());
+        pinchStartZoom = Number(state.cameraZoom) || 1;
+      }
     });
     aimArea.addEventListener('pointermove', event => {
-      if (!enabled || aimPointer !== event.pointerId) return;
+      if (!enabled || !areaPointers.has(event.pointerId)) return;
       event.preventDefault();
+      areaPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (areaPointers.size === 2) {
+        const distance = Math.max(1, pointerDistance());
+        applyZoom(pinchStartZoom * pinchStartDistance / distance);
+        return;
+      }
+      if (aimPointer !== event.pointerId) return;
       const dx = event.clientX - previousTouchX;
       const dy = event.clientY - previousTouchY;
       previousTouchX = event.clientX;
@@ -39,8 +70,28 @@ export function registerAimControls({ document, THREE, state, getCameraInput = (
       if (cameraInput) cameraInput.setView(nextView.x, nextView.y);
       else { state.view.x = nextView.x; state.view.y = nextView.y; }
     });
-    const endAim = event => { if (aimPointer === event.pointerId) aimPointer = null; };
-    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => aimArea.addEventListener(type, endAim));
+    const endAim = event => {
+      if (!areaPointers.has(event.pointerId)) return;
+      areaPointers.delete(event.pointerId);
+      if (areaPointers.size === 1) {
+        const [pointerId, point] = areaPointers.entries().next().value;
+        aimPointer = pointerId;
+        previousTouchX = point.x;
+        previousTouchY = point.y;
+      } else {
+        aimPointer = null;
+      }
+    };
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type =>
+      aimArea.addEventListener(type, endAim)
+    );
+    aimArea.addEventListener('wheel', event => {
+      if (!enabled || state.camera !== 2) return;
+      event.preventDefault();
+      const factor = Math.exp(THREE.MathUtils.clamp(event.deltaY, -240, 240) * 0.001);
+      const current = Number(state.cameraZoom) || 1;
+      applyZoom(current * factor);
+    }, { passive: false });
   }
 
   const updateAim = event => {
@@ -86,14 +137,17 @@ export function registerAimControls({ document, THREE, state, getCameraInput = (
     else { state.aim.x = 0; state.aim.y = 0; }
     if (knob) knob.style.transform = 'translate(-50%,-50%)';
   };
-  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => aimStick?.addEventListener(type, endStick));
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type =>
+    aimStick?.addEventListener(type, endStick)
+  );
 
   const reset = () => {
-    const areaPointer = aimPointer;
     const activeStickPointer = stickPointer;
-    aimPointer = null;
     stickPointer = null;
-    releaseCapture(aimArea, areaPointer);
+    for (const pointerId of areaPointers.keys()) releaseCapture(aimArea, pointerId);
+    areaPointers.clear();
+    aimPointer = null;
+    pinchStartDistance = 0;
     releaseCapture(aimStick, activeStickPointer);
     const cameraInput = getCameraInput?.();
     if (cameraInput) cameraInput.resetAim();
