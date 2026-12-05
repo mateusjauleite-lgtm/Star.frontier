@@ -1,0 +1,64 @@
+name: Limpar APKs antigos do Star Frontier
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_delete:
+        description: "Marque true para excluir os APKs antigos após conferir a prévia"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cleanup-apk-artifacts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Listar e preservar os 5 APKs mais recentes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CONFIRM_DELETE: ${{ inputs.confirm_delete }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Buscando todos os artefatos star-frontier-debug-apk..."
+          mapfile -t artifacts < <(
+            gh api --paginate "/repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" \
+              --jq '.artifacts[] | select(.name == "star-frontier-debug-apk" and .expired == false) | [.id, .created_at, .size_in_bytes] | @tsv' \
+              | sort -t $'\\t' -k2,2r
+          )
+
+          total="${#artifacts[@]}"
+          keep=5
+          echo "Artefatos APK encontrados: ${total}"
+          echo "Serão preservados os ${keep} mais recentes."
+
+          if (( total <= keep )); then
+            echo "Nada para excluir."
+            exit 0
+          fi
+
+          echo "Prévia dos artefatos que seriam excluídos:"
+          for ((i=keep; i<total; i++)); do
+            IFS=$'\\t' read -r artifact_id created_at size_bytes <<< "${artifacts[i]}"
+            printf 'ID=%s | criado=%s | tamanho=%s bytes\\n' "$artifact_id" "$created_at" "$size_bytes"
+          done
+
+          if [[ "$CONFIRM_DELETE" != "true" ]]; then
+            echo "::notice::Prévia concluída. Nenhum artefato foi excluído. Execute novamente com confirm_delete=true para confirmar."
+            exit 0
+          fi
+
+          deleted=0
+          for ((i=keep; i<total; i++)); do
+            IFS=$'\\t' read -r artifact_id created_at size_bytes <<< "${artifacts[i]}"
+            echo "Excluindo somente o artefato APK ID ${artifact_id} (${created_at})..."
+            gh api --method DELETE "/repos/${GITHUB_REPOSITORY}/actions/artifacts/${artifact_id}"
+            ((deleted+=1))
+          done
+
+          echo "::notice::Limpeza concluída. ${deleted} artefatos antigos excluídos; os 5 APKs mais recentes foram preservados."
