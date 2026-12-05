@@ -57,6 +57,7 @@ export const state = {
   activeCharacterId: 'player-primary',
   characterProfiles: [{ id: 'player-primary', kind: 'player', name: 'Explorador', createdAt: null, updatedAt: null, data: {} }],
   camera: 2,
+  cameraZoom: 1,
   throttle: false,
   braking: false,
   landingAutopilotActive: false,
@@ -110,6 +111,7 @@ export function resetTransientState() {
   state.move = { x: 0, y: 0 };
   state.aim = { x: 0, y: 0 };
   state.view = { x: 0, y: 0 };
+  state.cameraZoom = 1;
   state.throttle = false;
   state.landingAutopilotActive = false;
   state.landingAutopilotVelocityInitialized = false;
