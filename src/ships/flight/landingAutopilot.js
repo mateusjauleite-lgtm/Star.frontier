@@ -7,6 +7,9 @@ function cross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[
 
 /** Physical calibration for the current ship model: one authored geometry unit represents one metre. */
 export const SHIP_MODEL_METERS_PER_UNIT = 1;
+export const LANDING_BRAKING_ACCELERATION_MPS2 = 18;
+export const LANDING_MAX_APPROACH_SPEED_MPS = 300;
+export const LANDING_FLARE_HEIGHT_METERS = 5;
 export const SHIP_LANDING_PLATFORM_DECK_HEIGHT_METERS = 0.76;
 export const SHIP_LANDING_TARGET_HEIGHT_METERS = 23.94;
 
@@ -159,7 +162,12 @@ export function createShipLandingAutopilot(shipKernel){
    const altitude=surfaceNormal&&relativePosition?dot(relativePosition,surfaceNormal):0;
    // Faster high-altitude approach, with a braking-distance ceiling for the
    // 18 m/s² landing controller; the final flare remains deliberately gentle.
-   const adaptiveDescentSpeed=clamp(Math.sqrt(Math.max(0,altitude-5)*36),1.5,40);
+   const adaptiveDescentSpeed=clamp(
+    Math.sqrt(Math.max(0, altitude - LANDING_FLARE_HEIGHT_METERS) *
+      2 * LANDING_BRAKING_ACCELERATION_MPS2),
+    1.5,
+    LANDING_MAX_APPROACH_SPEED_MPS
+   );
    const guidance=shipKernel?.calculateLandingGuidanceMeters?.({
     position:state.positionMeters,velocity:state.velocityMetersPerSecond,targetPosition:state.targetPositionMeters,
     surfaceNormal:state.surfaceNormal,shipForward:state.shipForwardLocal,shipUp:state.shipUpLocal,targetNorth:state.targetNorthLocal,
