@@ -14,6 +14,38 @@ export const SHIP_LANDING_PLATFORM_DECK_HEIGHT_METERS = 0.76;
 export const SHIP_LANDING_TARGET_HEIGHT_METERS = 23.94;
 
 /**
+ * Keep the autopilot in control when the current descent exceeds the stopping
+ * envelope. In that case the safest command is active counter-thrust, not
+ * disabling the autopilot and leaving the ship to continue accelerating.
+ */
+export function applyLandingBrakingEnvelope(guidance, currentVelocityMetersPerSecond, safetyMarginMeters = 2) {
+  if (!guidance || !vector3(currentVelocityMetersPerSecond) ||
+      !Number.isFinite(guidance.altitudeMeters) ||
+      !Array.isArray(guidance.desiredVelocityMetersPerSecond) ||
+      guidance.desiredVelocityMetersPerSecond.length !== 3 ||
+      !guidance.desiredVelocityMetersPerSecond.every(Number.isFinite) ||
+      !Number.isFinite(safetyMarginMeters) || safetyMarginMeters < 0) {
+    return { safe: false, requiredBrakingDistanceMeters: null, guidance: null };
+  }
+  const closingSpeed = Math.max(0, -currentVelocityMetersPerSecond[1]);
+  const requiredBrakingDistanceMeters = closingSpeed > 0.25
+    ? closingSpeed * closingSpeed / (2 * LANDING_BRAKING_ACCELERATION_MPS2) + safetyMarginMeters
+    : 0;
+  const safe = guidance.altitudeMeters >= requiredBrakingDistanceMeters;
+  if (safe) return { safe, requiredBrakingDistanceMeters, guidance };
+  const desired = guidance.desiredVelocityMetersPerSecond;
+  return {
+    safe,
+    requiredBrakingDistanceMeters,
+    guidance: {
+      ...guidance,
+      desiredVelocityMetersPerSecond: [desired[0], Math.max(0, desired[1]), desired[2]],
+      phase: 'braking'
+    }
+  };
+}
+
+/**
  * Converts the ship origin and four landing-gear anchors into the platform's
  * metric local frame. The platform parent carries Earth-units-per-metre scale,
  * so Object3D.worldToLocal() returns metres directly.
