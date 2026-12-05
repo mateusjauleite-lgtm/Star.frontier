@@ -363,11 +363,11 @@ test('regional terrain LOD follows projected screen-space error and camera dista
   const node = getEarthQuadtreeNodeForDirection(new THREE.Vector3(0, 0, 1), 12);
   const nearError = calculateEarthTileScreenSpaceError(node, nearCamera, radius, {
     cameraViewportHeight: 1080,
-    sourceResolutionMeters: 4.5
+    sourceResolutionUnits: 4.5
   });
   const farError = calculateEarthTileScreenSpaceError(node, farCamera, radius, {
     cameraViewportHeight: 1080,
-    sourceResolutionMeters: 4.5
+    sourceResolutionUnits: 4.5
   });
   assert.ok(nearError > farError);
   assert.ok(nearError > 12);
@@ -378,13 +378,13 @@ test('screen-space LOD refines close approach more than high-altitude observatio
   const nearLevel = targetEarthQuadtreeLevel(150, radius, 17, {
     cameraViewportHeight: 1080,
     segments: 32,
-    sourceResolutionMeters: 4.5,
+    sourceResolutionUnits: 4.5,
     maximumScreenSpaceError: 12
   });
   const farLevel = targetEarthQuadtreeLevel(50_000, radius, 17, {
     cameraViewportHeight: 1080,
     segments: 32,
-    sourceResolutionMeters: 4.5,
+    sourceResolutionUnits: 4.5,
     maximumScreenSpaceError: 12
   });
   assert.equal(nearLevel, 17);
