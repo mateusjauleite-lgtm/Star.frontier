@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createShipLandingAutopilot } from './landingAutopilot.js';
+import {
+  createShipLandingAutopilot,
+  LANDING_BRAKING_ACCELERATION_MPS2,
+  LANDING_MAX_APPROACH_SPEED_MPS
+} from './landingAutopilot.js';
 
 function createFixture() {
   let received = null;
@@ -31,12 +35,23 @@ function createFixture() {
   return { sample, received: () => received };
 }
 
-test('landing autopilot uses a faster capped descent speed at high altitude', () => {
+test('landing autopilot uses a braking-distance speed envelope instead of a 40 m/s ceiling', () => {
   const fixture = createFixture();
   const guidance = fixture.sample(1000);
-  assert.equal(fixture.received().maximumDescentSpeed, 40);
+  const expected = Math.sqrt((1000 - 5) * 2 * LANDING_BRAKING_ACCELERATION_MPS2);
+  assert.ok(Math.abs(fixture.received().maximumDescentSpeed - expected) < 1e-9);
+  assert.ok(fixture.received().maximumDescentSpeed > 40);
   assert.equal(guidance.actuationEnabled, true);
   assert.equal(guidance.authority, 'closed-loop-actuation');
+});
+
+test('landing autopilot caps high-altitude approach speed while preserving braking margin', () => {
+  const fixture = createFixture();
+  fixture.sample(24000);
+  assert.equal(fixture.received().maximumDescentSpeed, LANDING_MAX_APPROACH_SPEED_MPS);
+  const stoppingDistance = LANDING_MAX_APPROACH_SPEED_MPS ** 2 /
+    (2 * LANDING_BRAKING_ACCELERATION_MPS2);
+  assert.ok(stoppingDistance < 24000 - 5);
 });
 
 test('landing autopilot reduces descent speed as it enters the flare', () => {
