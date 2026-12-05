@@ -17,7 +17,7 @@ import { createGameplayFramePhases } from './core/runtime/gameplayFramePhases.js
 import { registerGameWorldEntities } from './core/entities/GameEntityBindings.js';
 import { createGameWorld } from './world/gameWorld.js';
 import { getGraphicsQualityProfile, normalizeGraphicsQuality } from './ui/graphicsQuality.js';
-import { createShipLandingMetricTelemetryAdapter, SHIP_MODEL_METERS_PER_UNIT, LANDING_BRAKING_ACCELERATION_MPS2 } from './ships/flight/landingAutopilot.js';
+import { createShipLandingMetricTelemetryAdapter, SHIP_MODEL_METERS_PER_UNIT, LANDING_BRAKING_ACCELERATION_MPS2, applyLandingBrakingEnvelope } from './ships/flight/landingAutopilot.js';
 import { EXTERNAL_ELEVATOR_CONFIG } from './ships/externalElevator.js';
 import { getLandingSite } from './ships/flight/landingSites.js';
 import { state, resetTransientState } from './core/state.js';
@@ -4061,25 +4061,26 @@ function updateShipLandingGuidance(dt) {
     return;
   }
 
-  const guidance = shipLandingAutopilot.update(telemetry);
+  const rawGuidance = shipLandingAutopilot.update(telemetry);
+  const brakingEnvelope = applyLandingBrakingEnvelope(
+    rawGuidance,
+    telemetry.velocityMetersPerSecond
+  );
+  const guidance = brakingEnvelope.guidance;
   const platformQuaternion = [
     platformWorldQuaternion.x, platformWorldQuaternion.y,
     platformWorldQuaternion.z, platformWorldQuaternion.w
   ];
-  const verticalClosingSpeed = Math.max(0, -telemetry.velocityMetersPerSecond[1]);
-  const requiredBrakingDistance = verticalClosingSpeed > 0.25
-    ? (verticalClosingSpeed * verticalClosingSpeed) /
-      (2 * LANDING_BRAKING_ACCELERATION_MPS2) + 2
-    : 0;
-  const safeBrakingEnvelope = Boolean(guidance &&
-    guidance.altitudeMeters >= requiredBrakingDistance);
-  const actuation = guidance && telemetry.velocitySampleValid && safeBrakingEnvelope
+  // Outside the stopping envelope, the controller remains engaged and asks
+  // for zero downward velocity so the bounded thruster controller applies
+  // counter-thrust immediately instead of silently dropping authority.
+  const actuation = guidance && telemetry.velocitySampleValid
     ? calculateLandingActuationAcceleration({
       desiredVelocityMetersPerSecond: guidance.desiredVelocityMetersPerSecond,
       currentVelocityMetersPerSecond: telemetry.velocityMetersPerSecond,
       platformWorldQuaternion: platformQuaternion,
       proportionalGain: 2.4,
-      maximumAcceleration: 18
+      maximumAcceleration: LANDING_BRAKING_ACCELERATION_MPS2
     })
     : null;
   state.landingAutopilotControlAccelerationWorld = actuation;
@@ -4095,12 +4096,10 @@ function updateShipLandingGuidance(dt) {
   };
   ship.userData.landingGuidance = guidance;
   ship.userData.landingAutopilotState = guidance && actuation
-    ? 'closed-loop-actuation'
+    ? brakingEnvelope.safe ? 'closed-loop-actuation' : 'emergency-braking'
     : guidance && !telemetry.velocitySampleValid
       ? 'sampling-velocity'
-      : guidance && !safeBrakingEnvelope
-        ? 'unsafe-descent-envelope'
-        : 'guidance-unavailable';
+      : 'guidance-unavailable';
   if (guidance) {
     guidance.backend = shipFlightKernel.backend;
     guidance.actuationEnabled = Boolean(actuation);
@@ -4111,8 +4110,8 @@ function updateShipLandingGuidance(dt) {
   }
   if (guidance && !telemetry.velocitySampleValid) {
     $('landing-status').textContent = 'Piloto automático: calibrando a velocidade relativa antes de aplicar os propulsores.';
-  } else if (guidance && !safeBrakingEnvelope) {
-    $('landing-status').textContent = 'Pouso automático em espera: velocidade vertical alta para a altitude atual. Use MANOBRA ↑ para reduzir a velocidade vertical antes de tentar novamente.';
+  } else if (guidance && !brakingEnvelope.safe && actuation) {
+    $('landing-status').textContent = 'Frenagem de segurança ativa · propulsores reduzindo a velocidade vertical antes da descida final.';
   } else if (guidance && actuation) {
     $('landing-status').textContent = 'Piloto automático ativo · ' + guidance.phase.toUpperCase() +
       ' · altitude ' + guidance.altitudeMeters.toFixed(1) + ' m · descida ' +
