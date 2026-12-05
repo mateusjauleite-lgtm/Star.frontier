@@ -3479,7 +3479,7 @@ function updateCamera() {
     if (surfaceVisual?.state === 'fallback') {
       toast('A imagem global da Terra não carregou. O terreno pode aparecer sem textura; verifique a conexão e envie este aviso no teste.');
       earthTextureWarningShown = true;
-    } else if (surfaceVisual?.regionalColorState === 'fallback') {
+    } else if (surfaceVisual?.state === 'ready' && surfaceVisual?.regionalColorState === 'fallback') {
       toast('A imagem regional da Terra não carregou. O mapa global continuará como referência visual.');
       earthTextureWarningShown = true;
     }
