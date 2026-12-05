@@ -3,7 +3,7 @@ export function createCameraInputController({ state, cameraState, THREE, onShipM
     throw new TypeError('A entrada de câmera precisa do estado de voo, do estado de câmera e do Three.js.');
   }
 
-  return {
+  const service = {
     setShipMode(mode) {
       if (!Number.isInteger(mode) || mode < 0 || mode > 2) return false;
       state.camera = mode;
@@ -16,6 +16,15 @@ export function createCameraInputController({ state, cameraState, THREE, onShipM
       cameraState.setCharacterMode(mode);
       onCharacterModeChange?.(mode);
       return true;
+    },
+    setZoom(value) {
+      if (!Number.isFinite(value)) return false;
+      state.cameraZoom = THREE.MathUtils.clamp(value, 0.6, 4);
+      return true;
+    },
+    zoomBy(factor) {
+      if (!Number.isFinite(factor) || factor <= 0) return false;
+      return service.setZoom((Number(state.cameraZoom) || 1) * factor);
     },
     setView(x, y) {
       if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
@@ -34,4 +43,5 @@ export function createCameraInputController({ state, cameraState, THREE, onShipM
       state.aim.y = 0;
     }
   };
+  return service;
 }
