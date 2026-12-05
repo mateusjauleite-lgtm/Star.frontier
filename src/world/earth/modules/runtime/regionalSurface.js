@@ -192,7 +192,7 @@ export function selectEarthQuadtreeTiles(cameraLocalPosition, radius, {
       const node = leaves[i];
       if (node.level >= targetLevel) continue;
       const score = calculateEarthTileScreenSpaceError(node, cameraLocalPosition, radius, {
-        cameraFovDeg, cameraViewportHeight, segments, sourceResolutionMeters
+        cameraFovDeg, cameraViewportHeight, segments, sourceResolutionUnits
       });
       if (score > maximumScreenSpaceError && score > candidateScore) {
         candidateScore = score;
