@@ -70,6 +70,12 @@ Baseline: `4d4dc51b080063ac63456961a4e8d28019860087`.
 - NASA GIBS offers public WMTS imagery with documented resolutions including 15.625 m, 31.25 m, 250 m, and 500 m depending on layer and tile matrix. It is a useful fallback/overlay candidate, but its exact true-color layer coverage and time policy must be selected before implementation.
 - The current Blue Marble/Jaú 500 m textures remain the fallback until an imagery provider is verified. A 10 m imagery layer would materially improve ground-level appearance; it is not yet part of this PR.
 
+## Pending PR overlap review
+
+- PRs #111, #116, #117, and #118 also touch `src/main.js` and/or `src/world/gameWorld.js`.
+- Their current patch hunks are in character persistence/transport and energy/runtime registration areas; this branch changes camera update/landing guidance and Earth creation/terrain profile areas. No direct same-hunk overlap was found in the current patches.
+- PR #120 is still based on the current main baseline. After the character/energy PR sequence is merged, rebase or merge the updated main into this branch and rerun the full tests/APK workflow before merging. Do not discard or overwrite those PR updates.
+
 ## Validation still required
 
 - Run the full Node test suite and Android build through the PR workflow.
