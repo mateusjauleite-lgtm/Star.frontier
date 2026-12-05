@@ -469,7 +469,8 @@ export function createTerrainRuntime({ options, layers }) {
         maximumScreenSpaceError: options.regionalSurfaceMaximumScreenSpaceError ?? 12,
         demActivationAltitudeUnits: physicalScale.metersToRenderUnits(
           options.regionalDemActivationAltitudeMeters ?? 2500
-        )
+        ),
+        metersToRenderUnits: physicalScale.metersToRenderUnits
       });
       layers.terrain.regionalSurface = regionalSurfaceRuntime.getStatus();
       layers.terrain.regionalDem = regionalDemProvider.getStatus();
