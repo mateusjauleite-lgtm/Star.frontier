@@ -59,6 +59,15 @@ Baseline: `4d4dc51b080063ac63456961a4e8d28019860087`.
 - Added quality profiles: Low uses a smaller tile/geometry budget; Medium and High allow progressively finer quadtree refinement. The A34 default Medium profile uses 36 active tiles and 28 segments per tile.
 - The global Blue Marble and ETOPO paths remain available during regional DEM loading.
 
+## High-resolution imagery candidate — not enabled yet
+
+- EOxCloudless publishes global Sentinel-2 cloudless mosaics at approximately 10 m resolution and exposes WMTS/WMS tile services.
+- The 2016 vintage is documented as CC BY 4.0 and permits commercial embedding with the required attribution. The public 2016 endpoint has no uptime SLA and is subject to fair use.
+- The 2018–2025 vintages are CC BY-NC-SA 4.0 or proprietary commercial products; they must not be enabled in a commercial Star Frontier build without a separate commercial license.
+- The 2016 layer is the only EOx public layer considered for a future broadly usable build. Before integration, verify its exact WMTS layer identifier, tile matrix order, CORS behavior in Capacitor, attribution placement, cache policy, and offline fallback. The official capabilities endpoint was not successfully retrieved in this audit, so no URL template has been hard-coded.
+- NASA GIBS offers public WMTS imagery with documented resolutions including 15.625 m, 31.25 m, 250 m, and 500 m depending on layer and tile matrix. It is a useful fallback/overlay candidate, but its exact true-color layer coverage and time policy must be selected before implementation.
+- The current Blue Marble/Jaú 500 m textures remain the fallback until an imagery provider is verified. A 10 m imagery layer would materially improve ground-level appearance; it is not yet part of this PR.
+
 ## Validation still required
 
 - Run the full Node test suite and Android build through the PR workflow.
