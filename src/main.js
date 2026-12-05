@@ -17,7 +17,7 @@ import { createGameplayFramePhases } from './core/runtime/gameplayFramePhases.js
 import { registerGameWorldEntities } from './core/entities/GameEntityBindings.js';
 import { createGameWorld } from './world/gameWorld.js';
 import { getGraphicsQualityProfile, normalizeGraphicsQuality } from './ui/graphicsQuality.js';
-import { createShipLandingMetricTelemetryAdapter, SHIP_MODEL_METERS_PER_UNIT } from './ships/flight/landingAutopilot.js';
+import { createShipLandingMetricTelemetryAdapter, SHIP_MODEL_METERS_PER_UNIT, LANDING_BRAKING_ACCELERATION_MPS2 } from './ships/flight/landingAutopilot.js';
 import { EXTERNAL_ELEVATOR_CONFIG } from './ships/externalElevator.js';
 import { getLandingSite } from './ships/flight/landingSites.js';
 import { state, resetTransientState } from './core/state.js';
@@ -747,6 +747,7 @@ function applyDisplayMetrics(profile = getGraphicsQualityProfile(state.settings?
     renderer.setPixelRatio(displayMetricsAdapter.getRenderPixelRatio(profile));
     renderer.setSize(viewport.width, viewport.height);
   }
+  if (camera && viewport.available) camera.userData.viewportHeight = viewport.height;
   return viewport;
 }
 
@@ -1911,6 +1912,7 @@ function resize3D() {
   const viewport = applyDisplayMetrics();
   if (!viewport.available) return;
   camera.aspect = viewport.width / viewport.height;
+  camera.userData.viewportHeight = viewport.height;
   camera.updateProjectionMatrix();
   scheduleHudLayouts();
 }
@@ -3472,6 +3474,14 @@ function exitPilotMode({ disconnectTerminal = true, shutdownWarp = false } = {})
 function updateCamera() {
   if (!camera || !ship || !shipVisual) return;
   camera.up.set(0, 1, 0);
+  const zoomNow = globalThis.performance?.now?.() ?? Date.now();
+  const zoomPrevious = camera.userData.cameraZoomLastAt ?? zoomNow - 16.67;
+  const zoomDelta = THREE.MathUtils.clamp((zoomNow - zoomPrevious) / 1000, 0, 0.1);
+  camera.userData.cameraZoomLastAt = zoomNow;
+  const zoomTarget = THREE.MathUtils.clamp(Number(state.cameraZoom) || 1, 0.6, 4);
+  const zoomCurrent = Number.isFinite(camera.userData.cameraZoomCurrent)
+    ? camera.userData.cameraZoomCurrent : 1;
+  camera.userData.cameraZoomCurrent = THREE.MathUtils.damp(zoomCurrent, zoomTarget, 8, zoomDelta);
 
   viewEuler.set(
     state.view.x,
@@ -3500,6 +3510,7 @@ function updateCamera() {
   } else {
     // Câmera externa afastada para enquadrar o casco inteiro, com órbita pela mira.
     const offset = new THREE.Vector3(0, 30, 150)
+      .multiplyScalar(camera.userData.cameraZoomCurrent)
       .applyQuaternion(flightQuaternion)
       .applyQuaternion(cameraViewQuaternion);
 
@@ -4057,7 +4068,8 @@ function updateShipLandingGuidance(dt) {
   ];
   const verticalClosingSpeed = Math.max(0, -telemetry.velocityMetersPerSecond[1]);
   const requiredBrakingDistance = verticalClosingSpeed > 0.25
-    ? (verticalClosingSpeed * verticalClosingSpeed) / (2 * 18) + 2
+    ? (verticalClosingSpeed * verticalClosingSpeed) /
+      (2 * LANDING_BRAKING_ACCELERATION_MPS2) + 2
     : 0;
   const safeBrakingEnvelope = Boolean(guidance &&
     guidance.altitudeMeters >= requiredBrakingDistance);
