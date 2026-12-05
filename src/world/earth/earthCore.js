@@ -84,6 +84,9 @@ export function createEarthCore(options = {}) {
     getSurfaceMesh() {
       return layers.surface ?? null;
     },
+    getSurfaceVisualStatus() {
+      return layers.surfaceVisual ?? null;
+    },
     worldPositionToGeographic(worldPosition) {
       if (!worldPosition?.isVector3) return null;
       surfaceFrame.updateWorldMatrix(true, false);
