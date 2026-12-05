@@ -12,14 +12,16 @@
 
 - Reviewed the Development branch, Unity project version, MIT license, N-body simulation, celestial body generator, and procedural Moon shape implementation.
 - The reference uses a straightforward all-pairs gravity loop and Unity ComputeShader/mesh generation paths. These are not direct drop-ins for the Three.js/WebGL runtime.
+- The reference's N-body loop calculates each body's acceleration against every other body on a fixed step, then updates velocities and positions in separate passes. The current SF already has a world-level gravity system and an integration method; do not replace it with this loop without a numerical stability review.
 - Reuse the concepts: stable orbital integration, local gravity, procedural shape/noise, crater distribution, atmosphere/ocean shading, and LOD. Keep Earth geographic and DEM-driven; procedural generation is for fictional planets and moons.
 - Do not port Unity C#, Rigidbody/Collider assumptions, ComputeShader buffers, or eager generation of every LOD mesh.
 
 ### CesiumJS
 
 - Reviewed CesiumJS engine architecture and its terrain/globe refinement approach.
-- Reuse screen-space geometric error, prioritization of the most visually important tiles, progressive refinement, and keeping a coarse parent/global surface visible while child tiles load.
-- CesiumJS source is Apache-2.0. Cesium ion terrain/imagery services are separate hosted services with token, quota, attribution, and usage terms. This integration does not add CesiumJS or require Cesium ion.
+- The current CesiumJS source uses screen-space geometric error to refine quadtree tiles, exposes a tile-cache budget, and delays imagery requests until terrain bounds are accurate. Its screen-space camera controller also applies minimum/maximum zoom distances and terrain collision correction; Camera.flyTo calculates a travel duration when one is not supplied.
+- This PR adapts the screen-space error selection and keeps the existing global Earth surface as the fallback while regional terrain loads. Parent imagery refinement, terrain-aware camera collision, and a full fly-to transition remain future work.
+- CesiumJS source is Apache-2.0. Cesium ion is a separate hosted service: its Community plan is free for personal/non-commercial use, while the published Commercial individual plan is US$149/month. Its terms also restrict sublicensing and third-party content use. This integration does not add CesiumJS or require Cesium ion.
 - Do not run a second globe engine beside Three.js. Keep providers replaceable so a future data source can be evaluated independently.
 
 ## Star Frontier audit — main baseline
