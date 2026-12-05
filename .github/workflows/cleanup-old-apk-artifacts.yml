@@ -19,23 +19,23 @@ jobs:
     steps:
       - name: Listar e preservar os 5 APKs mais recentes
         env:
-          GH_TOKEN: \${{ github.token }}
-          CONFIRM_DELETE: \${{ inputs.confirm_delete }}
+          GH_TOKEN: ${{ github.token }}
+          CONFIRM_DELETE: ${{ inputs.confirm_delete }}
         shell: bash
         run: |
           set -euo pipefail
 
           echo "Buscando todos os artefatos star-frontier-debug-apk..."
           mapfile -t artifacts < <(
-            gh api --paginate "/repos/\${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" \
+            gh api --paginate "/repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" \
               --jq '.artifacts[] | select(.name == "star-frontier-debug-apk" and .expired == false) | [.id, .created_at, .size_in_bytes] | @tsv' \
-              | sort -t $'\t' -k2,2r
+              | sort -t $'\\t' -k2,2r
           )
 
-          total="\${#artifacts[@]}"
+          total="${#artifacts[@]}"
           keep=5
-          echo "Artefatos APK encontrados: \${total}"
-          echo "Serão preservados os \${keep} mais recentes."
+          echo "Artefatos APK encontrados: ${total}"
+          echo "Serão preservados os ${keep} mais recentes."
 
           if (( total <= keep )); then
             echo "Nada para excluir."
@@ -44,8 +44,8 @@ jobs:
 
           echo "Prévia dos artefatos que seriam excluídos:"
           for ((i=keep; i<total; i++)); do
-            IFS=$'\t' read -r artifact_id created_at size_bytes <<< "\${artifacts[i]}"
-            printf 'ID=%s | criado=%s | tamanho=%s bytes\n' "$artifact_id" "$created_at" "$size_bytes"
+            IFS=$'\\t' read -r artifact_id created_at size_bytes <<< "${artifacts[i]}"
+            printf 'ID=%s | criado=%s | tamanho=%s bytes\\n' "$artifact_id" "$created_at" "$size_bytes"
           done
 
           if [[ "$CONFIRM_DELETE" != "true" ]]; then
@@ -55,10 +55,10 @@ jobs:
 
           deleted=0
           for ((i=keep; i<total; i++)); do
-            IFS=$'\t' read -r artifact_id created_at size_bytes <<< "\${artifacts[i]}"
-            echo "Excluindo somente o artefato APK ID \${artifact_id} (\${created_at})..."
-            gh api --method DELETE "/repos/\${GITHUB_REPOSITORY}/actions/artifacts/\${artifact_id}"
+            IFS=$'\\t' read -r artifact_id created_at size_bytes <<< "${artifacts[i]}"
+            echo "Excluindo somente o artefato APK ID ${artifact_id} (${created_at})..."
+            gh api --method DELETE "/repos/${GITHUB_REPOSITORY}/actions/artifacts/${artifact_id}"
             ((deleted+=1))
           done
 
-          echo "::notice::Limpeza concluída. \${deleted} artefatos antigos excluídos; os 5 APKs mais recentes foram preservados."
+          echo "::notice::Limpeza concluída. ${deleted} artefatos antigos excluídos; os 5 APKs mais recentes foram preservados."
