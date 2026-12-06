@@ -362,7 +362,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-jdk21-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', 'package-lock.json') }}
+          key: ${{ runner.os }}-gradle-jdk21-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties', 'package-lock.json') }}
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
