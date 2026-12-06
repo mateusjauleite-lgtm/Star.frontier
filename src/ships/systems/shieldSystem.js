@@ -37,7 +37,7 @@ export function createShipShieldSystem(state, options = {}) {
     if (state.shieldEnabled && dt > 0) {
       const demandRate = powerDemandPerSecond + (state.shield < capacity ? rechargePowerPerSecond : 0);
       const requestedPower = demandRate * dt;
-      const draw = state.requestOperationsPower;
+      const draw = state.requestShieldPower || state.requestOperationsPower;
       const supplied = typeof draw === 'function' ? Math.max(0, Math.min(requestedPower, Number(draw(requestedPower, dt)) || 0)) : requestedPower;
       powerDrawThisFrame = supplied;
       powerConsumptionRate = supplied / dt;
@@ -61,7 +61,7 @@ export function createShipShieldSystem(state, options = {}) {
     return Object.freeze({
       enabled: Boolean(state.shieldEnabled),
       powerAvailable,
-      powerBus: 'operations',
+      powerBus: typeof state.requestShieldPower === 'function' ? 'shields' : 'operations',
       powerConsumptionRate,
       powerDrawThisFrame,
       powerConsumedTotal,

@@ -241,10 +241,12 @@ export async function createGameWorld({
     },
     consumePower: amount => state.requestOperationsPower?.(amount, 1) ?? 0,
     getPowerStatus: () => ({
-      available: Boolean(state.warpCorePowerBusConnected && state.warpCoreEnabled !== false &&
-        state.warpCoreContainmentStable !== false && state.warpCoreMatrixEnabled !== false),
+      // A matriz pode fornecer a reserva EPS armazenada mesmo com o núcleo gerador offline.
+      available: Boolean(state.warpCorePowerBusConnected && state.warpCoreMatrixEnabled !== false),
       bus: 'OPERATIONS EPS',
-      energy: Math.max(0, Number(state.warpCoreOperationsBuffer) || 0)
+      energy: Math.max(0, Number(state.warpCoreOperationsBuffer) || 0),
+      generatorAvailable: Boolean(state.warpCoreEnabled !== false && state.warpCoreContainmentStable !== false),
+      matrixEnabled: state.warpCoreMatrixEnabled !== false
     }),
     prepareDestinationRegion: (destination, { altitudeOffsetMeters = 0 } = {}) => {
       if (destination?.bodyId !== 'earth') return { ok: false, reason: 'unsupported-body' };
