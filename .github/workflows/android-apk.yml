@@ -51,6 +51,24 @@ on:
       - feature/character-presentation-profiles
       - feature/entity-registry-session-isolation-nameplates
       - feature/boot-performance-core
+    paths:
+      - "src/**"
+      - "public/**"
+      - "scripts/**"
+      - "android/**"
+      - "assets/**"
+      - ".github/workflows/**"
+      - "package.json"
+      - "package-lock.json"
+      - "capacitor.config.*"
+      - "vite.config.*"
+      - "index.html"
+      - "*.config.*"
+      - "**/*.cpp"
+      - "**/*.c"
+      - "**/*.h"
+      - "**/*.hpp"
+      - "**/CMakeLists.txt"
   pull_request:
     branches:
       - feature/alexia-chat-core
@@ -87,6 +105,24 @@ on:
       - feature/character-inventory-profiles
       - feature/alexia-embodied-awareness
       - feature/entity-registry-session-isolation-nameplates
+    paths:
+      - "src/**"
+      - "public/**"
+      - "scripts/**"
+      - "android/**"
+      - "assets/**"
+      - ".github/workflows/**"
+      - "package.json"
+      - "package-lock.json"
+      - "capacitor.config.*"
+      - "vite.config.*"
+      - "index.html"
+      - "*.config.*"
+      - "**/*.cpp"
+      - "**/*.c"
+      - "**/*.h"
+      - "**/*.hpp"
+      - "**/CMakeLists.txt"
   workflow_dispatch:
 
 permissions:
@@ -159,7 +195,7 @@ jobs:
         run: python -m pip install --disable-pip-version-check numpy netCDF4
 
       - name: Install JavaScript dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Prepare NOAA ETOPO terrain data
         run: npm run prepare:earth:etopo --if-present
@@ -291,15 +327,15 @@ jobs:
           PY
 
       - name: Restore Gradle dependencies cache
+        id: gradle-cache
         uses: actions/cache/restore@v4
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties', 'package-lock.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ${{ runner.os }}-gradle-jdk21-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties', 'package-lock.json') }}
           restore-keys: |
-            ${{ runner.os }}-gradle-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties', 'package-lock.json') }}-
-            ${{ runner.os }}-gradle-
+            ${{ runner.os }}-gradle-jdk21-
 
       - name: Compile Android APK
         working-directory: android
@@ -320,13 +356,13 @@ jobs:
           exit 1
 
       - name: Save Gradle dependencies cache (including partial downloads)
-        if: always()
+        if: always() && steps.gradle-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties', 'package-lock.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ${{ runner.os }}-gradle-jdk21-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', 'package-lock.json') }}
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
