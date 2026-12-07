@@ -68,9 +68,23 @@ export async function createGameWorld({
   // Preserve visibility across interplanetary distances; local haze remains negligible in vacuum.
   scene.fog = new THREE.FogExp2(0x020817, 0.00055 / (EARTH_WORLD_SCALE_FACTOR * 1000));
 
+  const terrainQuality = state.settings?.quality || 'Média';
+  const terrainProfile = terrainQuality === 'Baixa'
+    ? { maxLevel: 15, maxTiles: 24, segments: 20, cacheTiles: 48, screenSpaceError: 18 }
+    : terrainQuality === 'Alta'
+      ? { maxLevel: 17, maxTiles: 48, segments: 32, cacheTiles: 96, screenSpaceError: 8 }
+      : { maxLevel: 16, maxTiles: 36, segments: 28, cacheTiles: 72, screenSpaceError: 12 };
+
   earthSystem = createEarthCore({
     radius: EARTH_RENDER_RADIUS_UNITS,
-    position: EARTH_WORLD_CENTER
+    position: EARTH_WORLD_CENTER,
+    regionalSurfaceMaxLevel: terrainProfile.maxLevel,
+    regionalSurfaceMaxTiles: terrainProfile.maxTiles,
+    regionalSurfaceSegments: terrainProfile.segments,
+    regionalDemCacheTiles: terrainProfile.cacheTiles,
+    regionalDemZoom: 15,
+    regionalSurfaceMaximumScreenSpaceError: terrainProfile.screenSpaceError,
+    regionalDemActivationAltitudeMeters: 2500
   });
   scene.add(earthSystem.group);
   const earthReferenceFrames = createEarthReferenceFrames({
@@ -118,6 +132,7 @@ export async function createGameWorld({
     0.1,
     1.02 * 149_597_870_700
   );
+  camera.userData.viewportHeight = viewport.height;
 
   renderer = new THREE.WebGLRenderer({
     antialias: state.settings.quality !== 'Baixa',
