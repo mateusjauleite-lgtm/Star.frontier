@@ -167,3 +167,31 @@ test('cancels the selection event when the requested actor cannot be activated',
   assert.equal(system.getActiveActor(), actor);
   system.dispose();
 });
+
+
+test('alternar Max e Alexia preserva as duas instâncias de ator sem descarte', () => {
+  const max = { id: 'max-actor', disposed: false };
+  const alexia = { id: 'alexia-actor', disposed: false };
+  const profiles = [
+    { id: 'player-primary', name: 'Max', data: {} },
+    { id: 'alexia-crew', name: 'Alexia', data: {} }
+  ];
+  const manager = createManager(profiles, 'player-primary');
+  const deactivated = [];
+  const system = createCharacterActorRuntimeSystem({
+    manager,
+    documentRef: null,
+    resolveActor: profile => profile.id === 'player-primary' ? max : alexia,
+    onDeactivate: actor => deactivated.push(actor.id)
+  });
+  assert.equal(system.initialize(), true);
+  assert.equal(system.activate(profiles[1]), true);
+  assert.equal(system.activate(profiles[0]), true);
+  assert.deepEqual(deactivated, ['max-actor', 'alexia-actor']);
+  assert.equal(max.disposed, false);
+  assert.equal(alexia.disposed, false);
+  assert.equal(system.getActiveActor(), max);
+  system.dispose();
+  assert.equal(max.disposed, false);
+  assert.equal(alexia.disposed, false);
+});

@@ -1273,9 +1273,13 @@ async function startGame() {
               shipVisual.attach(actor.group);
             }
           },
-          onDeactivate: actor => {
+          onDeactivate: (actor, profile) => {
+            // Max e Alexia continuam presentes; outros perfis podem ser
+            // suspensos visualmente sem destruir seu ator nem sua sessão.
             actor.core?.setMovement?.(0, 0);
-            if (actor !== alexiaCharacter && actor.group) actor.group.visible = false;
+            if (!['player-primary', 'alexia-crew'].includes(profile?.id) && actor.group) {
+              actor.group.visible = false;
+            }
           },
           onDispose: () => {
             playerCharacterActor?.dispose?.();
@@ -1283,16 +1287,11 @@ async function startGame() {
             runtimeCharacterActors.clear();
           },
           onActivate: (actor, profile, previousActor, previousProfile) => {
-            if (previousActor && previousActor !== alexiaCharacter && previousActor.group) {
-              previousActor.group.visible = false;
-            }
-            if (playerCharacterModel?.group && actor.group !== playerCharacterModel.group) {
-              playerCharacterModel.group.visible = false;
-            }
-            for (const otherActor of runtimeCharacterActors.values()) {
-              if (otherActor !== actor && otherActor.group) otherActor.group.visible = false;
-            }
+            // Max e Alexia mantêm seus próprios atores no mundo. A seleção
+            // altera somente quem recebe controle/câmera/HUD, nunca visibilidade
+            // ou existência do personagem que ficou em segundo plano.
             if (alexiaCharacter?.group) alexiaCharacter.group.visible = true;
+            if (playerCharacterModel?.group) playerCharacterModel.group.visible = true;
             if (actor.group) actor.group.visible = true;
             actor.core?.setMovement?.(0, 0);
             characterModel = actor.model || actor;
@@ -1303,15 +1302,13 @@ async function startGame() {
             activeCharacterProfileId = profile.id;
             characterEquipment.setActiveProfile(profile);
             const session = profile.data?.session || null;
-            characterInWorldFrame = session
-              ? Boolean(session.inWorldFrame)
-              : (previousProfile ? (previousProfile.id === 'alexia-crew' ? false : characterInWorldFrame) : false);
-            characterWorldGrounded = session
-              ? Boolean(session.grounded ?? true)
-              : (previousProfile ? characterWorldGrounded : true);
+            // A sessão do personagem entrante é a única fonte de seu estado.
+            // Nunca herdar referencial, contato ou velocidade do ator anterior.
+            characterInWorldFrame = Boolean(session?.inWorldFrame);
+            characterWorldGrounded = Boolean(session?.grounded ?? true);
             if (session?.worldVelocity && [session.worldVelocity.x, session.worldVelocity.y, session.worldVelocity.z].every(Number.isFinite)) {
               characterWorldVelocity.set(session.worldVelocity.x, session.worldVelocity.y, session.worldVelocity.z);
-            } else if (!previousProfile || previousProfile.id === 'alexia-crew') {
+            } else {
               characterWorldVelocity.set(0, 0, 0);
             }
             if (!characterInWorldFrame && characterDeckFrame && actor.group.parent !== characterDeckFrame) {

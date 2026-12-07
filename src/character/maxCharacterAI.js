@@ -280,6 +280,61 @@ export function createMaxCharacterAI({
     return { ok: true, ...result, source, history: getConversationHistory() };
   }
 
+  async function analyzeShipComputer({ query = 'Faça uma análise do estado atual da nave.', telemetry = null } = {}) {
+    if (!initialized || disposed) return { ok: false, reason: 'max-ai-offline' };
+    const world = getWorldState();
+    const shipTelemetry = clone(telemetry || world.ship || {});
+    const systems = Array.isArray(shipTelemetry.systems) ? shipTelemetry.systems : [];
+    const warningStates = new Set(['offline', 'fault', 'error', 'degraded', 'failed', 'unknown']);
+    const findings = systems
+      .filter(system => warningStates.has(String(system.status || '').toLowerCase()))
+      .map(system => ({
+        id: String(system.id || system.systemId || 'unknown-system'),
+        name: String(system.name || system.id || 'Sistema sem identificação'),
+        status: String(system.status || 'unknown')
+      }));
+
+    let response = systems.length
+      ? findings.length
+        ? 'Max analisou ' + systems.length + ' sistemas do Ship Computer e identificou ' +
+          findings.length + ' condição(ões) que exigem atenção: ' +
+          findings.map(item => item.name + ' (' + item.status.toUpperCase() + ')').join('; ') + '.'
+        : 'Max analisou ' + systems.length + ' sistemas do Ship Computer. Nenhuma condição crítica foi identificada na telemetria recebida.'
+      : 'Max recebeu o estado do Ship Computer, mas ainda não há telemetria individual de sistemas disponível.';
+
+    if (reasoningAdapter?.generateResponse) {
+      try {
+        const generated = await reasoningAdapter.generateResponse({
+          identity: clone(database.identity),
+          personality: clone(database.personality),
+          message: String(query || '').slice(0, 2000),
+          memories: recall(query, 8),
+          world: { ...world, shipComputer: shipTelemetry, shipComputerFindings: findings }
+        });
+        if (typeof generated === 'string') response = generated;
+        else if (typeof generated?.response === 'string') response = generated.response;
+      } catch {
+        // A análise determinística permanece disponível se o raciocinador falhar.
+      }
+    }
+
+    append('observations', {
+      type: 'ship-computer-analysis',
+      query: String(query || '').slice(0, 500),
+      systemsChecked: systems.length,
+      findings,
+      source: 'ship-computer'
+    }, OBSERVATION_LIMIT);
+    return {
+      ok: true,
+      intent: 'ship-computer-analysis',
+      response,
+      systemsChecked: systems.length,
+      findings,
+      source: 'max-character-core'
+    };
+  }
+
   function processUtterance(utterance) {
     return processMessage(utterance, { source: 'voice' });
   }
@@ -494,6 +549,7 @@ export function createMaxCharacterAI({
     getBoundActorSnapshot,
     getWorldSnapshot: getWorldState,
     processMessage,
+    analyzeShipComputer,
     processUtterance,
     getConversationHistory,
     startVoiceRecognition,

@@ -91,7 +91,8 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
     runtime.registerSystem('character-ai-manager', createCharacterAIManagerRuntimeSystem({
       manager: characterAIManager,
       maxProvider: maxAIProvider,
-      alexiaProvider: alexiaAIProvider
+      alexiaProvider: alexiaAIProvider,
+      shipComputer
     }));
   }
   runtime.registerSystem('alexia-crew', createAlexiaCrewRuntimeSystem({
