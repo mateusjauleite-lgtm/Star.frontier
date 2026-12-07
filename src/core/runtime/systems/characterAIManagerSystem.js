@@ -8,7 +8,8 @@ const AGENTS = [
 export function createCharacterAIManagerRuntimeSystem({
   manager = createCharacterAIManager(),
   maxProvider = null,
-  alexiaProvider = null
+  alexiaProvider = null,
+  shipComputer = null
 } = {}) {
   if (!manager || typeof manager.register !== 'function' ||
       typeof manager.initialize !== 'function' || (!maxProvider && !alexiaProvider)) {
@@ -78,8 +79,26 @@ export function createCharacterAIManagerRuntimeSystem({
 
       const online = results.filter(result => result.accepted).map(result => result.id);
       const failed = results.filter(result => !result.accepted).map(result => result.id);
-      context.characterAIInitialization = { online, failed, results };
-      return { accepted: true, degraded: failed.length > 0, online, failed, results };
+      const connectedSources = [];
+      if (shipComputer && typeof shipComputer.registerIntelligenceSource === 'function') {
+        for (const agent of agents) {
+          if (!registeredIds.has(agent.id)) continue;
+          const provider = providers[agent.providerKey];
+          const result = shipComputer.registerIntelligenceSource({
+            id: agent.id,
+            name: agent.name,
+            role: agent.role,
+            provider: manager.getProvider(agent.id)
+          });
+          if (result?.accepted) connectedSources.push(agent.id);
+          else {
+            context.characterAIRegistrationErrors ||= {};
+            context.characterAIRegistrationErrors[agent.id] = result?.reason || 'ship-computer-source-registration-failed';
+          }
+        }
+      }
+      context.characterAIInitialization = { online, failed, results, connectedSources };
+      return { accepted: true, degraded: failed.length > 0, online, failed, results, connectedSources };
     },
     update(deltaSeconds) {
       for (const agent of availableAgents()) {
@@ -95,6 +114,9 @@ export function createCharacterAIManagerRuntimeSystem({
       await Promise.all([...registeredIds].map(async id => {
         try { await manager.shutdown(id); } catch { /* isolate provider shutdown faults */ }
       }));
+      for (const agent of availableAgents()) {
+        try { shipComputer?.unregisterIntelligenceSource?.(agent.id, manager.getProvider(agent.id)); } catch { /* isolate disconnect faults */ }
+      }
       for (const key of ['maxAIProvider', 'alexiaAIProvider', 'characterAIManager', 'characterAIInitialization']) {
         if (key in context) delete context[key];
       }

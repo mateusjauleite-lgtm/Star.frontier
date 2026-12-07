@@ -58,6 +58,30 @@ test('exige energia disponível e consome o barramento antes do transporte', () 
   assert.equal(core.getStatus().power.bus, 'OPERATIONS EPS');
 });
 
+test('permite transporte com reserva EPS armazenada mesmo quando o gerador está offline', () => {
+  const actor = { position: null };
+  let consumed = 0;
+  const core = createPlanetaryTransportCore({
+    resolveDestination: () => ({ position: { x: 1, y: 2, z: 3 } }),
+    moveActor: (target, resolved) => { target.position = resolved.position; return true; },
+    getActors: () => ({ character: actor }),
+    energyCost: 8,
+    getPowerStatus: () => ({
+      available: true,
+      energy: 12,
+      bus: 'OPERATIONS EPS',
+      generatorAvailable: false,
+      matrixEnabled: true
+    }),
+    consumePower: amount => { consumed += amount; return amount; }
+  });
+  core.registerDestination({ id: 'stored-eps', latitudeDeg: 0, longitudeDeg: 0 });
+  const result = core.teleport('stored-eps', { actor: 'character' });
+  assert.equal(result.ok, true);
+  assert.equal(consumed, 8);
+  assert.deepEqual(actor.position, { x: 1, y: 2, z: 3 });
+});
+
 test('bloqueia transporte sem energia sem mover o personagem', () => {
   let moved = false;
   const core = createPlanetaryTransportCore({
@@ -91,6 +115,47 @@ test('pré-visualiza a coordenada geográfica sem mover o ator nem consumir ener
   assert.deepEqual(preview.position, { x: -48, y: 4, z: -22 });
   assert.equal(moved, false);
   assert.equal(consumed, 0);
+});
+
+
+test('transporte resolve o ator pelo ID permanente e preserva as coordenadas do outro personagem', () => {
+  const player = { position: { x: 1, y: 2, z: 3 }, userData: {} };
+  const alexia = { position: { x: -8, y: 4, z: 12 }, userData: {} };
+  const core = createPlanetaryTransportCore({
+    resolveDestination: destination => ({ position: { x: destination.longitudeDeg, y: 6, z: destination.latitudeDeg } }),
+    getActors: () => ({ 'player-primary': player, 'alexia-crew': alexia }),
+    moveActor: (actor, resolved, { actor: actorId }) => {
+      actor.position = { ...resolved.position };
+      actor.userData.lastTransportActorId = actorId;
+      return true;
+    }
+  });
+  core.registerDestination({ id: 'jaú', name: 'BT-01 Jaú', latitudeDeg: -22.2964, longitudeDeg: -48.5570 });
+
+  const result = core.teleport('jaú', { actor: 'alexia-crew', altitudeOffsetMeters: 2.2 });
+  assert.equal(result.ok, true);
+  assert.equal(result.actor, 'alexia-crew');
+  assert.deepEqual(alexia.position, { x: -48.5570, y: 6, z: -22.2964 });
+  assert.equal(alexia.userData.lastTransportActorId, 'alexia-crew');
+  assert.deepEqual(player.position, { x: 1, y: 2, z: 3 });
+  assert.equal(player.userData.lastTransportActorId, undefined);
+});
+
+
+test('retorno à nave também move somente o ator solicitado', () => {
+  const player = { position: { x: 4, y: 5, z: 6 } };
+  const alexia = { position: { x: 40, y: 50, z: 60 } };
+  const core = createPlanetaryTransportCore({
+    resolveDestination: () => null,
+    getActors: () => ({ 'player-primary': player, 'alexia-crew': alexia }),
+    moveActor: (actor, resolved) => { actor.position = { ...resolved.position }; return true; }
+  });
+  const result = core.transferToPosition({
+    id: 'ship-deck-2', position: { x: -12, y: 3.52, z: 27 }
+  }, { actor: 'alexia-crew' });
+  assert.equal(result.ok, true);
+  assert.deepEqual(alexia.position, { x: -12, y: 3.52, z: 27 });
+  assert.deepEqual(player.position, { x: 4, y: 5, z: 6 });
 });
 
 

@@ -78,3 +78,25 @@ test('accepts the C++ positronic kernel after asynchronous initialization', () =
   assert.equal(snapshot.canInteract, true);
   assert.equal(calls, 1);
 });
+
+
+test('ignores a disabled Alexia target without blocking another nearby console', () => {
+  const proximity = createPositronicInteractionProximity();
+  const snapshot = proximity.update({ x: 0, y: 0, z: 0 }, [
+    {
+      id: 'alexia',
+      enabled: false,
+      position: { x: 0.5, y: 0, z: 0 },
+      interactionRadius: 3.6,
+      authorized: true
+    },
+    {
+      id: 'engineering-console',
+      position: { x: 1.5, y: 0, z: 0 },
+      interactionRadius: 3,
+      authorized: true
+    }
+  ]);
+  assert.equal(snapshot.target.id, 'engineering-console');
+  assert.equal(snapshot.canInteract, true);
+});

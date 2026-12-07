@@ -150,6 +150,32 @@ test('preserva referencial e posição próprios ao alternar entre jogador na Te
 });
 
 
+test('reports a missing active actor as initialization failure without leaking the listener', () => {
+  const profile = { id: 'player-primary', name: 'Explorador', data: {} };
+  const documentRef = createDocumentMock();
+  let actorAvailable = false;
+  const actor = { id: 'player' };
+  const system = createCharacterActorRuntimeSystem({
+    manager: createManager([profile], profile.id),
+    documentRef,
+    resolveActor: () => actorAvailable ? actor : null
+  });
+
+  assert.equal(system.required, true);
+  assert.equal(system.initialize(), false);
+  assert.equal(system.getActiveActor(), null);
+  assert.equal(documentRef.listeners.has('starfrontier:character-selected'), false);
+
+  actorAvailable = true;
+  assert.equal(system.initialize(), true);
+  assert.equal(system.getActiveActor(), actor);
+  assert.equal(documentRef.listeners.has('starfrontier:character-selected'), true);
+  system.shutdown();
+  assert.equal(system.getActiveActor(), null);
+  assert.equal(documentRef.listeners.has('starfrontier:character-selected'), false);
+});
+
+
 test('cancels the selection event when the requested actor cannot be activated', () => {
   const first = { id: 'player-primary', name: 'Max', data: {} };
   const second = { id: 'alexia-crew', name: 'Alexia', data: {} };
@@ -166,4 +192,32 @@ test('cancels the selection event when the requested actor cannot be activated',
   assert.equal(accepted, false);
   assert.equal(system.getActiveActor(), actor);
   system.dispose();
+});
+
+
+test('alternar Max e Alexia preserva as duas instâncias de ator sem descarte', () => {
+  const max = { id: 'max-actor', disposed: false };
+  const alexia = { id: 'alexia-actor', disposed: false };
+  const profiles = [
+    { id: 'player-primary', name: 'Max', data: {} },
+    { id: 'alexia-crew', name: 'Alexia', data: {} }
+  ];
+  const manager = createManager(profiles, 'player-primary');
+  const deactivated = [];
+  const system = createCharacterActorRuntimeSystem({
+    manager,
+    documentRef: null,
+    resolveActor: profile => profile.id === 'player-primary' ? max : alexia,
+    onDeactivate: actor => deactivated.push(actor.id)
+  });
+  assert.equal(system.initialize(), true);
+  assert.equal(system.activate(profiles[1]), true);
+  assert.equal(system.activate(profiles[0]), true);
+  assert.deepEqual(deactivated, ['max-actor', 'alexia-actor']);
+  assert.equal(max.disposed, false);
+  assert.equal(alexia.disposed, false);
+  assert.equal(system.getActiveActor(), max);
+  system.dispose();
+  assert.equal(max.disposed, false);
+  assert.equal(alexia.disposed, false);
 });

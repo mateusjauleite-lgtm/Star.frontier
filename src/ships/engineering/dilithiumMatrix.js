@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-// Instalação física independente; a lógica energética continua no warpCorePowerSystem.
+// Instalação física independente; conversão e distribuição são controladas pelo Energy Matrix System.
 export const DILITHIUM_MATRIX_LOCAL_POSITION = Object.freeze({ x: 2.3, y: -2.67, z: 5.3 });
 export const DILITHIUM_MATRIX_TERMINAL_LOCAL_POSITION = Object.freeze({ x: 5.05, y: -2.67, z: 5.15 });
 export const DILITHIUM_MATRIX_INTERACTION_LOCAL_POSITION = Object.freeze({ x: 5.05, y: -2.67, z: 6.05 });
@@ -51,12 +51,48 @@ export function createDilithiumMatrix() {
   add(root, new THREE.CylinderGeometry(1.38, 1.38, 0.18, 48), alloy, 'Matrix-Upper-Cap', [0, 2.42, 0]);
   add(root, new THREE.TorusGeometry(1.22, 0.055, 10, 48), cyan, 'Matrix-Upper-Cap-Light', [0, 2.53, 0]);
 
-  // A matriz envia plasma condicionado ao núcleo; os três barramentos EPS
-  // continuam saindo do núcleo, não diretamente desta instalação.
+  // Interface de combustível: plasma estabilizado segue da matriz para o núcleo.
   add(root, new THREE.CylinderGeometry(0.18, 0.18, 0.42, 20), alloy,
     'Matrix-Plasma-Feed-Port', [0, 0.3, -1.38]);
   add(root, new THREE.TorusGeometry(0.19, 0.028, 8, 24), cyan,
     'Matrix-Plasma-Feed-Status-Light', [0, 0.52, -1.38]);
+
+  // Retorno EPS do núcleo: a energia gerada volta à matriz antes de ser distribuída.
+  add(root, new THREE.CylinderGeometry(0.2, 0.2, 0.46, 20), alloy,
+    'Matrix-EPS-Core-Return-Port', [0, 0.3, 1.38]);
+  add(root, new THREE.TorusGeometry(0.21, 0.03, 8, 24), cyan,
+    'Matrix-EPS-Core-Return-Status-Light', [0, 0.54, 1.38]);
+
+  // Manifold visual das saídas EPS dedicadas; cada porta possui identidade estável.
+  const distributionRing = add(root, new THREE.TorusGeometry(1.55, 0.085, 10, 64),
+    alloy, 'Matrix-EPS-Distribution-Manifold', [0, 0.38, 0]);
+  distributionRing.rotation.x = Math.PI / 2;
+  const energyPorts = [
+    { id: 'eps-critical', busId: 'critical', label: 'EPS Critical' },
+    { id: 'eps-operations', busId: 'operations', label: 'EPS Operations' },
+    { id: 'eps-warp', busId: 'warp', label: 'EPS Warp' },
+    { id: 'eps-deflector', busId: 'deflector', label: 'EPS Deflector' },
+    { id: 'eps-shields', busId: 'shields', label: 'EPS Shields' },
+    { id: 'eps-auxiliary', busId: 'auxiliary', label: 'EPS Auxiliary' }
+  ];
+  for (let i = 0; i < energyPorts.length; i++) {
+    const port = energyPorts[i];
+    const angle = -Math.PI / 2 + i * Math.PI * 2 / energyPorts.length;
+    const x = Math.cos(angle) * 1.55;
+    const z = Math.sin(angle) * 1.55;
+    const connector = add(root, new THREE.CylinderGeometry(0.12, 0.14, 0.3, 16),
+      alloy, 'Matrix-EPS-' + port.busId + '-Output-Port', [x, 0.38, z]);
+    connector.userData.energyBusId = port.busId;
+    connector.userData.energyPortId = port.id;
+    const indicator = add(root, new THREE.TorusGeometry(0.14, 0.025, 8, 20),
+      cyan, 'Matrix-EPS-' + port.busId + '-Status-Light', [x, 0.56, z]);
+    indicator.userData.energyBusId = port.busId;
+  }
+  root.userData.energyPorts = Object.freeze([
+    { id: 'plasma-to-warp-core', direction: 'output', medium: 'stabilized-plasma' },
+    { id: 'eps-from-warp-core', direction: 'input', medium: 'eps' },
+    ...energyPorts.map(port => ({ ...port, direction: 'output', medium: 'eps' }))
+  ]);
 
   // Terminal físico lateral: a tela abre o AURORA OS dedicado da matriz.
   const terminal = new THREE.Group();
