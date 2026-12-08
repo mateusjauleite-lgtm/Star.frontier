@@ -39,7 +39,7 @@ jobs:
           mapfile -t artifacts < <(
             gh api --paginate "/repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" \
               --jq '.artifacts[] | select(.expired == false) | [.id, .name, .created_at, .size_in_bytes, (.workflow_run.id // 0)] | @tsv' \
-              | sort -t $'\\t' -k3,3r
+              | sort -t $'\t' -k3,3r
           )
 
           keep=2
@@ -50,7 +50,7 @@ jobs:
           echo "Artefatos encontrados: ${#artifacts[@]}"
 
           for artifact in "${artifacts[@]}"; do
-            IFS=$'\\t' read -r artifact_id artifact_name created_at size_bytes run_id <<< "$artifact"
+            IFS=$'\t' read -r artifact_id artifact_name created_at size_bytes run_id <<< "$artifact"
 
             if [[ "$run_id" == "0" ]]; then
               pending_details+=("ID=$artifact_id | sem execução associada | nome=$artifact_name")
@@ -58,7 +58,7 @@ jobs:
             fi
 
             run_state="$(gh api "/repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}" --jq '[.status, (.conclusion // ""), (.name // "")] | @tsv')"
-            IFS=$'\\t' read -r run_status run_conclusion run_name <<< "$run_state"
+            IFS=$'\t' read -r run_status run_conclusion run_name <<< "$run_state"
 
             # Nunca considerar nem apagar artefatos produzidos pela própria rotina de limpeza.
             if [[ "$run_name" == "$CLEANUP_WORKFLOW_NAME" ]]; then
