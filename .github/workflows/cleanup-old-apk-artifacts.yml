@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm_delete:
-        description: "Marque true para excluir todos os artefatos, preservando os 2 APKs bem-sucedidos mais recentes"
+        description: "Marque true para excluir artefatos antigos, preservando os 2 APKs bem-sucedidos mais recentes"
         required: true
         type: boolean
         default: false
@@ -13,23 +13,25 @@ on:
       - Build Star Frontier Android APK
     types:
       - completed
+  schedule:
+    - cron: "0 4 * * *"
 
 permissions:
   actions: write
   contents: read
 
 concurrency:
-  group: cleanup-star-frontier-apk-artifacts
+  group: cleanup-star-frontier-artifacts
   cancel-in-progress: false
 
 jobs:
   cleanup-artifacts:
     runs-on: ubuntu-latest
     steps:
-      - name: Preservar somente os 2 APKs mais recentes do jogo
+      - name: Limpar artefatos de todas as workflows e preservar os 2 APKs recentes
         env:
           GH_TOKEN: ${{ github.token }}
-          CONFIRM_DELETE: ${{ github.event_name == 'workflow_run' || inputs.confirm_delete }}
+          CONFIRM_DELETE: ${{ github.event_name == 'workflow_run' || github.event_name == 'schedule' || inputs.confirm_delete }}
           CLEANUP_WORKFLOW_NAME: ${{ github.workflow }}
         shell: bash
         run: |
@@ -37,9 +39,9 @@ jobs:
 
           echo "Buscando todos os artefatos não expirados do repositório..."
           mapfile -t artifacts < <(
-            gh api --paginate "/repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" \
-              --jq '.artifacts[] | select(.expired == false) | [.id, .name, .created_at, .size_in_bytes, (.workflow_run.id // 0)] | @tsv' \
-              | sort -t $'\t' -k3,3r
+            gh api --paginate "/repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" \\
+              --jq '.artifacts[] | select(.expired == false) | [.id, .name, .created_at, .size_in_bytes, (.workflow_run.id // 0)] | @tsv' \\
+              | sort -t $'\\t' -k3,3r
           )
 
           keep=2
@@ -50,7 +52,7 @@ jobs:
           echo "Artefatos encontrados: ${#artifacts[@]}"
 
           for artifact in "${artifacts[@]}"; do
-            IFS=$'\t' read -r artifact_id artifact_name created_at size_bytes run_id <<< "$artifact"
+            IFS=$'\\t' read -r artifact_id artifact_name created_at size_bytes run_id <<< "$artifact"
 
             if [[ "$run_id" == "0" ]]; then
               pending_details+=("ID=$artifact_id | sem execução associada | nome=$artifact_name")
@@ -58,7 +60,7 @@ jobs:
             fi
 
             run_state="$(gh api "/repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}" --jq '[.status, (.conclusion // ""), (.name // "")] | @tsv')"
-            IFS=$'\t' read -r run_status run_conclusion run_name <<< "$run_state"
+            IFS=$'\\t' read -r run_status run_conclusion run_name <<< "$run_state"
 
             # Nunca considerar nem apagar artefatos produzidos pela própria rotina de limpeza.
             if [[ "$run_name" == "$CLEANUP_WORKFLOW_NAME" ]]; then
@@ -72,7 +74,7 @@ jobs:
               continue
             fi
 
-            # Somente os dois APKs mais recentes de builds concluídas com sucesso são preservados.
+            # Preservar apenas os dois APKs mais recentes de builds concluídas com sucesso.
             if [[ "$artifact_name" == "star-frontier-debug-apk" && "$run_conclusion" == "success" && "$successful_apks_kept" -lt "$keep" ]]; then
               echo "PRESERVAR APK ID=$artifact_id | criado=$created_at"
               ((successful_apks_kept+=1))
@@ -100,4 +102,4 @@ jobs:
             ((deleted+=1))
           done
 
-          echo "::notice::Limpeza concluída. $deleted artefatos excluídos; foram preservados até os 2 APKs mais recentes de builds bem-sucedidas. Histórico de execuções e PRs não foi alterado."
+          echo "::notice::Limpeza concluída. $deleted artefatos excluídos de todas as workflows; preservados até os 2 APKs mais recentes de builds bem-sucedidas. Histórico de execuções e PRs não foi alterado."
