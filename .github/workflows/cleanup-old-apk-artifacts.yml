@@ -30,18 +30,18 @@ jobs:
     steps:
       - name: Limpar artefatos de todas as workflows e preservar os 2 APKs recentes
         env:
-          GH_TOKEN: ${{ github.token }}
-          CONFIRM_DELETE: ${{ github.event_name == 'workflow_run' || github.event_name == 'schedule' || inputs.confirm_delete }}
-          CLEANUP_WORKFLOW_NAME: ${{ github.workflow }}
+          GH_TOKEN: \${{ github.token }}
+          CONFIRM_DELETE: \${{ github.event_name == 'workflow_run' || github.event_name == 'schedule' || inputs.confirm_delete }}
+          CLEANUP_WORKFLOW_NAME: \${{ github.workflow }}
         shell: bash
         run: |
           set -euo pipefail
 
           echo "Buscando todos os artefatos não expirados do repositório..."
           mapfile -t artifacts < <(
-            gh api --paginate "/repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" \\
-              --jq '.artifacts[] | select(.expired == false) | [.id, .name, .created_at, .size_in_bytes, (.workflow_run.id // 0)] | @tsv' \\
-              | sort -t $'\\t' -k3,3r
+            gh api --paginate "/repos/\${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" \
+              --jq '.artifacts[] | select(.expired == false) | [.id, .name, .created_at, .size_in_bytes, (.workflow_run.id // 0)] | @tsv' \
+              | sort -t $'\t' -k3,3r
           )
 
           keep=2
@@ -49,18 +49,18 @@ jobs:
           declare -a delete_ids=()
           declare -a delete_details=()
           declare -a pending_details=()
-          echo "Artefatos encontrados: ${#artifacts[@]}"
+          echo "Artefatos encontrados: \${#artifacts[@]}"
 
-          for artifact in "${artifacts[@]}"; do
-            IFS=$'\\t' read -r artifact_id artifact_name created_at size_bytes run_id <<< "$artifact"
+          for artifact in "\${artifacts[@]}"; do
+            IFS=$'\t' read -r artifact_id artifact_name created_at size_bytes run_id <<< "$artifact"
 
             if [[ "$run_id" == "0" ]]; then
               pending_details+=("ID=$artifact_id | sem execução associada | nome=$artifact_name")
               continue
             fi
 
-            run_state="$(gh api "/repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}" --jq '[.status, (.conclusion // ""), (.name // "")] | @tsv')"
-            IFS=$'\\t' read -r run_status run_conclusion run_name <<< "$run_state"
+            run_state="$(gh api "/repos/\${GITHUB_REPOSITORY}/actions/runs/\${run_id}" --jq '[.status, (.conclusion // ""), (.name // "")] | @tsv')"
+            IFS=$'\t' read -r run_status run_conclusion run_name <<< "$run_state"
 
             # Nunca considerar nem apagar artefatos produzidos pela própria rotina de limpeza.
             if [[ "$run_name" == "$CLEANUP_WORKFLOW_NAME" ]]; then
@@ -80,15 +80,15 @@ jobs:
               ((successful_apks_kept+=1))
             else
               delete_ids+=("$artifact_id")
-              delete_details+=("ID=$artifact_id | artefato=$artifact_name | conclusão=${run_conclusion:-sem conclusão} | criado=$created_at | tamanho=$size_bytes bytes")
+              delete_details+=("ID=$artifact_id | artefato=$artifact_name | conclusão=\${run_conclusion:-sem conclusão} | criado=$created_at | tamanho=$size_bytes bytes")
             fi
           done
 
           echo ""
           echo "APKs do jogo preservados: $successful_apks_kept de $keep"
-          echo "Artefatos concluídos para excluir: ${#delete_ids[@]}"
-          for detail in "${delete_details[@]}"; do echo "EXCLUIR $detail"; done
-          for detail in "${pending_details[@]}"; do echo "AGUARDAR $detail"; done
+          echo "Artefatos concluídos para excluir: \${#delete_ids[@]}"
+          for detail in "\${delete_details[@]}"; do echo "EXCLUIR $detail"; done
+          for detail in "\${pending_details[@]}"; do echo "AGUARDAR $detail"; done
 
           if [[ "$CONFIRM_DELETE" != "true" ]]; then
             echo "::notice::Prévia concluída. Nenhum artefato foi excluído. Execute com confirm_delete=true para confirmar."
@@ -96,9 +96,9 @@ jobs:
           fi
 
           deleted=0
-          for artifact_id in "${delete_ids[@]}"; do
+          for artifact_id in "\${delete_ids[@]}"; do
             echo "Excluindo artefato ID $artifact_id..."
-            gh api --method DELETE "/repos/${GITHUB_REPOSITORY}/actions/artifacts/$artifact_id"
+            gh api --method DELETE "/repos/\${GITHUB_REPOSITORY}/actions/artifacts/$artifact_id"
             ((deleted+=1))
           done
 
